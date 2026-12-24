@@ -221,29 +221,57 @@ class RefHost:
             w.writeframes(bytes(self.audio))
 
 
-def parse_script(text: str):
-    """Returns [(frame, relative, masks)]; lines after "sync" are relative."""
-    ev = []
-    relative = False
-    for line in text.splitlines():
-        line = line.split("#")[0].strip()
-        if not line:
-            continue
-        if line == "sync":
-            relative = True
-            continue
-        parts = line.split()
-        f = int(parts[0])
-        masks = [0, 0]
-        for b in parts[1:]:
-            if b == "-":
+class Script:
+    """Input script with sync phases (see src/app/input_script.h)."""
+
+    def __init__(self, text: str):
+        self.phases = [{"cond": None, "host": False, "start": 0, "events": []}]
+        for line in text.splitlines():
+            line = line.split("#")[0].strip()
+            if not line:
                 continue
-            port = 0
-            if b.startswith("p2:"):
-                port, b = 1, b[3:]
-            masks[port] |= 1 << PSX[b]
-        ev.append((f, relative, masks))
-    return ev
+            parts = line.split()
+            if parts[0] == "sync":
+                ph = {"cond": None, "host": len(parts) == 1, "start": None, "events": []}
+                if len(parts) > 1 and "=" in parts[1]:
+                    a_, v_ = parts[1].split("=")
+                    ph["cond"] = (int(a_, 16) & 0x1FFFFC, int(v_, 16))
+                self.phases.append(ph)
+                continue
+            masks = [0, 0]
+            for btn in parts[1:]:
+                if btn == "-":
+                    continue
+                port = 0
+                if btn.startswith("p2:"):
+                    port, btn = 1, btn[3:]
+                masks[port] |= 1 << PSX[btn]
+            self.phases[-1]["events"].append((int(parts[0]), masks))
+        self.current = [0, 0]
+
+    def update(self, frame, ram, host_rel):
+        for i in range(1, len(self.phases)):
+            ph = self.phases[i]
+            if ph["start"] is not None:
+                continue
+            if self.phases[i - 1]["start"] is None:
+                break
+            if ph["host"]:
+                hit = host_rel >= 0
+            elif ph["cond"]:
+                hit = struct.unpack_from("<I", ram, ph["cond"][0])[0] == ph["cond"][1]
+            else:
+                hit = False
+            if not hit:
+                break
+            ph["start"] = frame - host_rel if ph["host"] else frame
+        for ph in self.phases:
+            if ph["start"] is None:
+                break
+            for ef, masks in ph["events"]:
+                if ef + ph["start"] == frame:
+                    self.current = list(masks)
+        return self.current
 
 
 def main():
@@ -273,10 +301,9 @@ def main():
     print(f"fps={h.av.fps:.4f} rate={h.av.sample_rate} base={h.av.base_width}x{h.av.base_height}")
     if args.load_state:
         h.load_state(Path(args.load_state).read_bytes())
-    events = parse_script(Path(args.script).read_text()) if args.script else []
+    script = Script(Path(args.script).read_text()) if args.script else None
     shots = {int(x) for x in args.shots.split(",") if x}
     rams = {int(x) for x in args.ram_at.split(",") if x}
-    ei = 0
     sync_addr = sync_val = None
     if args.sync:
         a_, v_ = args.sync.split("=")
@@ -301,12 +328,8 @@ def main():
             (out / f"ram_{rf:06d}.bin").write_bytes(h.ram())
         if f == args.save_state_at:
             (out / f"state_{f:06d}.bin").write_bytes(h.save_state())
-        while ei < len(events):
-            ef, rel, masks = events[ei]
-            if (rel and (rf < 0 or ef > rf)) or (not rel and ef > f):
-                break
-            h.buttons = list(masks)
-            ei += 1
+        if script:
+            h.buttons = script.update(f, h.ram(), rf)
     h.screenshot(str(out / f"f{args.frames:06d}_last.png"))
     if args.wav:
         h.write_wav(str(out / "audio.wav"))

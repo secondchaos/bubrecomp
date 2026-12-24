@@ -106,7 +106,8 @@ class Program:
                 if p not in known and self._plausible_entry(p):
                     known.add(p)
                     work.append(p)
-            setjmp_stubs = {a for a, f in self.functions.items() if f.bios_stub == (0xA0, 0x13)}
+            setjmp_stubs = {a for a, f in self.functions.items()
+                            if f.bios_stub == (0xA0, 0x13) or self._is_setjmp_like(f)}
             for f in list(self.functions.values()):
                 for site, tgt in f.call_sites.items():
                     if tgt in setjmp_stubs and (site + 8) not in known:
@@ -201,6 +202,20 @@ class Program:
         f.bios_stub = self._bios_stub(entry)
         f.end = max(f.insns) + 4 if f.insns else entry
         return f
+
+    def _is_setjmp_like(self, f: Function) -> bool:
+        """A leaf that saves ra, sp and the callee-saved registers into the
+        buffer passed in a0 (Psy-Q's own setjmp used by its interrupt code)."""
+        stored = set()
+        for a in sorted(f.insns)[:24]:
+            i = f.insns[a]
+            if i.mnem == "sw" and i.rs == 4:
+                stored.add(i.rt)
+            if i.mnem == "jr" and i.rs == 31:
+                break
+            if i.kind in (K_JUMP, K_BRANCH) or (i.mnem == "addiu" and i.rt == 29):
+                return False
+        return {31, 29, 30, 16, 17, 18, 19, 20, 21, 22, 23}.issubset(stored)
 
     def _bios_stub(self, a: int):
         i0, i1, i2 = self.insn(a), self.insn(a + 4), self.insn(a + 8)

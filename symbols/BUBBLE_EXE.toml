@@ -1,0 +1,77 @@
+# Address / function database for BUBBLE.EXE (Bubble Bobble, PAL, SLES-00448).
+#
+# Names are our own documentation, derived from the reverse engineering
+# described in docs/GAME_LOGIC.md. Addresses are virtual (KSEG0).
+# Developer names ("Robot", "Ghost", ...) are taken from the game's own debug
+# menu (see [data] below); the corresponding arcade names are noted where
+# the identification is certain.
+
+[functions]
+0x80041D80 = { name = "start", note = "crt0: sets gp, jumps to main" }
+0x8001CF5C = { name = "title_screen_loop", note = "title logo + PUSH START; one rand() per frame; exits after Start and the fade" }
+0x800297D0 = { name = "new_game_init", note = "clears game state, shuffles the bonus item table, sets up players" }
+0x80027F2C = { name = "shuffle_item_table", note = "400 rand() calls swap entries of the 200-byte item table at 0x800560BC" }
+0x80040D30 = { name = "seed_round_rng", note = "srand(0xBC6147) - called when a round starts, makes rounds deterministic" }
+0x80029F90 = { name = "item_timer_tick", note = "decrements the bonus item timer at 0x80055FF0 while items are enabled" }
+0x8002E390 = { name = "player_update", note = "Bub/Bob: loads physics parameters (with speed-shoe deltas), input, movement, jump" }
+0x80033A68 = { name = "enemy_robot_update", note = "Robot (Zen-chan): walk/fall/jump using the Robot parameters" }
+0x80033AEC = { name = "enemy_robot_jump", note = "Robot jump decision (Jump Freq / Jump Height)" }
+0x80033E0C = { name = "enemy_bugb_update", note = "BugB: walk/fall/jump and fire (FireBall)" }
+0x80033E90 = { name = "enemy_bugb_jump_fire" }
+0x80034204 = { name = "projectile_fireball_update", note = "FireBall Speed" }
+0x80034348 = { name = "enemy_spring_update", note = "Spring (Banebou): bouncing, Spring Max X/Y" }
+0x80034638 = { name = "enemy_teddy_update", note = "Teddy: flying, Teddy Max X/Y" }
+0x80034A68 = { name = "enemy_blubba_update", note = "Blubba: diagonal flying, Blubba Max X/Y" }
+0x80034DFC = { name = "enemy_dwarf_update", note = "Dwarf: walks, jumps, throws rocks" }
+0x80034E80 = { name = "enemy_dwarf_jump_fire" }
+0x80035804 = { name = "projectile_rock_update", note = "Rock Speed" }
+0x80035204 = { name = "enemy_bottle_thrower_update", note = "uses Bottle Speed" }
+0x800353DC = { name = "enemy_ghost_update", note = "Ghost: walk/fall/jump and fire" }
+0x80035460 = { name = "enemy_ghost_jump_fire" }
+0x800359D8 = { name = "enemy_invader_update", note = "Invader: Maxx/Maxy, fires lasers" }
+0x80035BE4 = { name = "projectile_laser_update", note = "Laser Speed" }
+0x80036574 = { name = "bubble_trapped_timer", note = "enemy inside a bubble: Bubbled time / flash" }
+0x80036FCC = { name = "bubble_float_update", note = "bubble movement along the airflows: Bubbled Velocity / Max Vel" }
+0x8002950C = { name = "debug_draw_collision_boxes", note = "debug menu option 'Collision boxes'" }
+0x80027BE4 = { name = "airflow_setup", note = "bubble current map of a round (debug: Display Airflows)" }
+0x80021744 = { name = "hud_update_lives" }
+0x8002F8C8 = { name = "player_lose_life" }
+
+# Psy-Q runtime libraries (identified by their debug strings / behaviour)
+0x80042150 = { name = "VSync", note = "libetc" }
+0x80042298 = { name = "v_wait", note = "libetc VSync helper (prints 'VSync: timeout')" }
+0x80042EC4 = { name = "ResetGraph", note = "libgpu" }
+0x80043134 = { name = "SetGraphDebug", note = "libgpu" }
+0x800432C8 = { name = "SetDispMask", note = "libgpu" }
+0x80043364 = { name = "DrawSync", note = "libgpu" }
+0x80043718 = { name = "ClearOTag", note = "libgpu" }
+0x800438C8 = { name = "DrawOTag", note = "libgpu" }
+0x8004393C = { name = "PutDrawEnv", note = "libgpu" }
+0x80043A38 = { name = "PutDispEnv", note = "libgpu" }
+0x8004583C = { name = "gpu_timeout_reset", note = "libgpu DrawSync timeout bookkeeping (0x8005D120/0x8005D124)" }
+0x80045870 = { name = "gpu_timeout_check", note = "libgpu: prints the GPU timeout diagnostics" }
+0x8004656C = { name = "_patch_gte", note = "libgte: patches the kernel exception handler via GetC0Table" }
+0x80046A90 = { name = "spu_timeout_print", note = "libspu 'SPU:T/O'" }
+0x80046FD8 = { name = "_spu_write", note = "libspu manual transfer to SPU RAM" }
+0x800533F8 = { name = "CdInit", note = "libcd" }
+0x80053D44 = { name = "cd_disk_error", note = "libcd" }
+0x80055028 = { name = "CD_init", note = "libcd low level" }
+
+[data]
+0x8005CF8C = { name = "g_vsync_count", note = "libetc vertical blank counter (incremented by the VSync callback)" }
+0x80176770 = { name = "g_round", size = 2, note = "debug menu 'Map number' (0..99; 99/100 are special rounds)" }
+0x80176B18 = { name = "g_bub_lives", note = "debug menu 'Bub Lives'" }
+0x80176AE8 = { name = "g_bob_lives", note = "debug menu 'Bob Lives'" }
+0x800560BC = { name = "g_item_table", size = 200, note = "shuffled bonus item order" }
+0x80055FF0 = { name = "g_item_timer", size = 2 }
+0x800568C0 = { name = "g_debug_params", note = "debug menu table: {name, variable, max<<16, step} x 54" }
+0x80057288 = { name = "p_gravity", size = 2, note = "default 48" }
+0x8005728A = { name = "p_bub_max_xspeed", size = 2, note = "default 256" }
+0x8005728C = { name = "p_bub_inc_xspeed", size = 2, note = "default 64" }
+0x8005728E = { name = "p_bub_slow_xspeed", size = 2, note = "default 16" }
+0x80057290 = { name = "p_bub_jump_height", size = 2, note = "default 1024" }
+0x80057292 = { name = "p_bub_fall_max", size = 2, note = "default 512" }
+0x80057310 = { name = "p_bubbled_time", size = 2, note = "default 1500" }
+0x80057312 = { name = "p_bubbled_flash", size = 2, note = "default 100" }
+0x80057314 = { name = "p_bubbled_velocity", size = 2, note = "default 12" }
+0x80057316 = { name = "p_bubbled_max_vel", size = 2, note = "default 112" }

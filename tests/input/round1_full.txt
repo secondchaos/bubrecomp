@@ -1,0 +1,56 @@
+# Reference comparison: boot -> intro skip -> Bubble Bobble -> 1P game -> round 1.
+# Phase 1: MENU1/boot-loader frame counter at 0x80041974 reaches 100.
+sync 80041974=64
+1983 start
+1993 -
+2183 start
+2193 -
+2433 cross
+2443 -
+# Phase 2: BUBBLE.EXE's VSync counter (0x8005CF8C) reaches 64.
+sync 8005CF8C=40
+191 start
+201 -
+291 cross
+301 -
+391 cross
+401 -
+491 start
+501 -
+# Phase 3: round start (srand(0xBC6147) seeds the kernel RNG at 0x9010).
+sync 00009010=00BC6147
+60 right
+100 -
+110 square
+116 -
+140 cross
+146 -
+170 left
+210 left square
+216 left
+250 -
+270 cross
+276 -
+310 square
+316 -
+330 right
+370 right cross
+376 right
+410 -
+430 square
+436 -
+460 square
+466 -
+510 left cross
+516 left
+560 -
+610 square
+616 -
+660 right
+700 -
+720 cross square
+726 -
+800 left
+840 -
+860 square
+866 -

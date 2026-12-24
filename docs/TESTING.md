@@ -1,0 +1,87 @@
+# Testing
+
+## 1. Unit tests (`./build/bb_tests`, `ctest`)
+
+No game data needed. They cover instruction semantics (division by zero,
+multiplication, unaligned loads/stores, memory mirrors, cache isolation),
+timers, the HLE kernel (allocator layout, rand), the GTE (RTPS, division
+overflow flags, NCLIP, AVSZ3, LZCR, IRGB/ORGB) and the GPU rasterizer
+(fill, sprite edge rules, triangle top-left rule, textured sprites with CLUT
+and transparent texel 0, VRAM transfers).
+
+## 2. Reference comparison (`tools/refcompare.py`)
+
+The original game runs in **Beetle PSX** (Mednafen, built locally as a
+libretro core, interpreter CPU, software renderer) driven by
+`tools/refhost.py`; the recompilation runs headless. Both get the same
+input script (`tests/input/round1_full.txt`): phases are aligned on RAM
+conditions instead of absolute frames,
+
+1. boot loader / menu frame counter (0x80041974) reaches 100 → skip intro,
+   select Bubble Bobble,
+2. BUBBLE.EXE's VSync counter reaches 64 → Start, START GAME, 1P start,
+3. the round seeds its RNG (`srand(0xBC6147)`, kernel word 0x9010) → play.
+
+At the last sync point the 200-byte bonus item table is copied from the
+reference (its order is derived from the free-running RNG and therefore
+from loading times, see TIMING.md). Afterwards RAM snapshots (every 20
+frames) and screenshots are compared.
+
+### Results (round 1, 1000 frames of play)
+
+* **Game state**: all globals of BUBBLE.EXE and the complete heap
+  (0x80018000–0x801F0000) are identical in every snapshot, except
+  * words listed in `EXCLUDE` of refcompare.py: absolute vblank counters,
+    libgpu command queue (used when the GPU reports busy), DrawSync/SPU
+    poll counters, interrupt stack contents, BIOS event id,
+  * the HUD blink counter (0x801767E8, constant offset of 8 frames from the
+    title/intro timing) and one counter at 0x80177654 that is set before the
+    round,
+  * transient double-buffered sprite scratch (0x8017BC64..) and sequencer
+    state (0x80178F80..) in single snapshots (sampling phase within a frame).
+  Player, enemies, bubbles, items, score and lives are identical.
+* **Frames**: geometry identical; remaining pixel differences are the 5-bit →
+  8-bit colour expansion (reference shifts, we replicate the high bits) and
+  the bonus item graphics (uploaded to VRAM before the item table is copied).
+* **Frame pacing**: the game-frame counter, double buffer phase and DrawSync
+  wait match the reference frame by frame (GPU time model).
+* **Earlier phases**: boot, legal screens, intro FMVs (timing to the frame),
+  menu: visually identical; XA audio envelope correlation 0.98.
+
+## 3. Compatibility checklist
+
+| Feature | Original behaviour | Recompilation | Status | Known differences |
+|---|---|---|---|---|
+| Boot loader, legal screens | piracy warning, Acclaim/Taito screens | identical | ✔ verified | BIOS logo not shown (HLE kernel) |
+| Intro FMVs (Acclaim, Probe, intro) | MDEC 24-bit, 25 fps, XA audio | identical timing and picture | ✔ verified | |
+| Intro skip with Start | | | ✔ verified | |
+| 3D game selection menu | GTE polygons, cursor | identical | ✔ verified | |
+| Bubble Bobble title, colour cycling | | identical | ✔ verified | |
+| Main menu (START GAME/OPTIONS/QUIT) | | | ✔ verified | |
+| Push start screen, credits | | | ✔ verified | |
+| Round intro ("NOW IT IS A BEGINNING…") | | | ✔ verified | sparkle pattern depends on RNG |
+| Player movement, jump, bubbles | | state identical to reference | ✔ verified (round 1) | |
+| Enemy AI (round 1) | | state identical | ✔ verified | |
+| Bubble capture/pop, score | | state identical | ✔ verified | |
+| Bonus items | random order per game | same algorithm | ✔ | order depends on boot/load timing (as on hardware) |
+| Later rounds, bosses, endings | | not yet compared systematically | ◐ | |
+| 2 player game | | runs | ◐ not compared | |
+| Attract demo | | runs | ✔ visually | |
+| Options screen | | | ◐ | |
+| Sound effects, music (SPU) | libsnd SEQ/VAB | plays | ◐ level not yet compared | output ≈1.37× louder than Beetle for XA |
+| CD-DA track 2 | | implemented | ◐ not yet observed in use | |
+| Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |
+| PAL timing 49.76 Hz | | exact | ✔ | |
+| Lag frames / slowdown | GPU+CPU time | GPU time model | ✔ matches in round 1 | CPU time is an estimate |
+| Controllers, 2 players, hot-plug | | SDL GameController + keyboard | ✔ | analog modes not supported (game is digital) |
+| Memory card | not used by Bubble Bobble | – | – | |
+
+Legend: ✔ done/verified, ◐ partially verified, ✘ missing.
+
+## 4. Manual test procedure
+
+1. `./build/bubblebobble`, watch boot → intro (skip with Start) → menu.
+2. Select Bubble Bobble, start a 1P game, clear rounds 1–3, lose a life,
+   check game over / continue and the high score table.
+3. Start a 2P game (Start on the second pad during "PUSH START").
+4. Check fullscreen (F11), crop (F2), volume (+/-), controller hot-plug.

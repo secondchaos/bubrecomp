@@ -1,0 +1,69 @@
+# Project status
+
+_Last update: 2026-12-24_
+
+## Summary
+
+All five programs of the disc (boot loader, two menu programs, Bubble
+Bobble, Rainbow Islands) are statically recompiled to C++ and run natively
+on the hardware runtime. No code runs in the interpreter fallback. Bubble
+Bobble is playable from the title screen; in an automated comparison with
+the original game in a reference emulator the complete game state is
+identical through a full round of play.
+
+## Completed
+
+* Disc investigation, technical report (docs/TECHNICAL_REPORT.md)
+* Tools: BIN/CUE + ISO9660 reader, PS-X EXE parser, MIPS decoder,
+  function discovery (jump tables, pointers, setjmp return sites),
+  recompiler, build pipeline (`tools/prepare.py`), Ghidra decompilation,
+  reference emulator host, comparison tools
+* Runtime: dispatcher with program switching, interpreter fallback,
+  CPU/COP0, GTE, bus, IRQ, DMA (DREQ, byte lanes, timing), timers,
+  GPU (software rasterizer, timing model, PAL/NTSC video timing), CD-ROM
+  (register level, XA, CD-DA, seek model), SPU (voices, ADSR, reverb, CD
+  input), MDEC
+* HLE kernel incl. exception/interrupt entry, events, pads, Exec,
+  behaviour-exact heap allocator
+* SDL2 frontend: window/fullscreen, OpenGL presentation (4:3 PAL canvas,
+  crop, integer scaling), audio, keyboard + game controllers for two
+  players, persistent configuration, pause, fast forward
+* Unit tests, automated reference comparison (docs/TESTING.md)
+* Reverse engineering of the game structure, RNG, tuning parameters,
+  player and enemy routines (docs/GAME_LOGIC.md, symbols/)
+
+## Outstanding
+
+* Systematic comparison of later rounds, boss and endings; 2-player mode
+* Audio level comparison of SPU music / sound effects with the reference;
+  check the XA level difference (≈1.37× louder than Beetle)
+* Options screen, high score name entry, continue — verify
+* CD-DA track 2: find out where the game uses it, verify playback
+* Function database: name the remaining state functions, score/extend
+  logic, cheat sequences
+* Frontend: in-game menu for settings/key binding, screenshot key
+* Memory card emulation (not needed for Bubble Bobble; Rainbow Islands
+  does not save either as far as known)
+* Release packaging (AppImage-style bundle that runs prepare.py on first
+  start)
+
+## Technical obstacles and decisions
+
+* PSXRecomp exists but is PolyForm Noncommercial – not compatible with an
+  open source release; an own recompiler and runtime were written.
+* The PS1 BIOS is not part of the game: the kernel is high-level emulated;
+  where programs depend on kernel internals (heap layout, rand seed,
+  exception handler table) the real behaviour was reproduced exactly.
+* Bonus item order depends on the frame on which a new game starts (RNG
+  runs on the title screen) – identical behaviour to a real console, but it
+  prevents bit-exact comparison without transferring the item table.
+* Remaining timing model approximations: CPU cycle estimate per block,
+  interrupts at check points (docs/TIMING.md).
+
+## Next steps
+
+1. Extend `tools/refcompare.py` scenarios: rounds 2–10, death/continue,
+   2 players, attract demo.
+2. Audio comparison of in-game music/effects; fix level/reverb deviations.
+3. Settings menu in the frontend, key remapping UI.
+4. Name more functions in `symbols/BUBBLE_EXE.toml`.

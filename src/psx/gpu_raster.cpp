@@ -141,7 +141,7 @@ void Gpu::raster_triangle(const Vertex* a, const Vertex* b, const Vertex* c, boo
         e.a = (int64_t)(p->y - q->y);
         e.b = (int64_t)(q->x - p->x);
         e.c = (int64_t)p->x * q->y - (int64_t)p->y * q->x;
-        e.tl = (e.a > 0) || (e.a == 0 && e.b < 0);
+        e.tl = (e.a > 0) || (e.a == 0 && e.b > 0);   // left edges and horizontal top edges
         return e;
     };
     const Edge e0 = make_edge(b, c), e1 = make_edge(c, a), e2 = make_edge(a, b);

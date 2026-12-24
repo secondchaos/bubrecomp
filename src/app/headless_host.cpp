@@ -51,6 +51,7 @@ void HeadlessHost::frame(psx::Machine& m) {
     }
     const int64_t rf = t0_ < 0 ? -1 : (int64_t)frame_ - t0_;
     rel_frame_ = rf;
+    script.update(frame_, m.ram.data(), rf);
     if (rf >= 0 && !watch.empty()) {
         std::string line = "W " + std::to_string(rf);
         for (uint32_t a : watch) {
@@ -96,7 +97,7 @@ void HeadlessHost::audio(const int16_t* frames, size_t count) {
     audio_.insert(audio_.end(), frames, frames + count * 2);
 }
 
-void HeadlessHost::poll_pads(psx::PadState& p1, psx::PadState& p2) { script.state_at(frame_, rel_frame_, p1, p2); }
+void HeadlessHost::poll_pads(psx::PadState& p1, psx::PadState& p2) { script.state(p1, p2); }
 
 void HeadlessHost::finish() {
     if (wav_path.empty()) return;

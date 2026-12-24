@@ -1,1 +1,127 @@
-// placeholder
+// Semantics of the instruction helpers used by recompiled code.
+#include "psx/machine.h"
+#include "recomp/generated_api.h"
+#include "test_framework.h"
+
+using namespace psx;
+
+namespace {
+
+struct Fixture {
+    Machine m{nullptr};
+    Cpu& c = m.cpu;
+};
+
+}  // namespace
+
+TEST(div_by_zero_and_overflow) {
+    Fixture f;
+    op_div(f.c, 5, 0);
+    CHECK_EQ(f.c.lo, 0xFFFFFFFFu);
+    CHECK_EQ(f.c.hi, 5u);
+    op_div(f.c, (uint32_t)-5, 0);
+    CHECK_EQ(f.c.lo, 1u);
+    op_div(f.c, 0x80000000u, 0xFFFFFFFFu);
+    CHECK_EQ(f.c.lo, 0x80000000u);
+    CHECK_EQ(f.c.hi, 0u);
+    op_divu(f.c, 7, 0);
+    CHECK_EQ(f.c.lo, 0xFFFFFFFFu);
+    CHECK_EQ(f.c.hi, 7u);
+    op_div(f.c, (uint32_t)-7, 2);
+    CHECK_EQ((int32_t)f.c.lo, -3);
+    CHECK_EQ((int32_t)f.c.hi, -1);
+}
+
+TEST(mult_signed_unsigned) {
+    Fixture f;
+    op_mult(f.c, (uint32_t)-2, 3);
+    CHECK_EQ(f.c.lo, (uint32_t)-6);
+    CHECK_EQ(f.c.hi, 0xFFFFFFFFu);
+    op_multu(f.c, 0xFFFFFFFFu, 2);
+    CHECK_EQ(f.c.lo, 0xFFFFFFFEu);
+    CHECK_EQ(f.c.hi, 1u);
+}
+
+TEST(unaligned_lwl_lwr_swl_swr) {
+    Fixture f;
+    st32(f.c, 0x80001000, 0x44332211);
+    st32(f.c, 0x80001004, 0x88776655);
+    // lwl/lwr pair loads an unaligned word at 0x80001001
+    f.c.r[8] = 0;
+    op_lwr(f.c, 8, 0x80001001);
+    op_lwl(f.c, 8, 0x80001004);
+    CHECK_EQ(f.c.r[8], 0x55443322u);
+    // swl/swr pair stores it back at 0x80001002
+    op_swr(f.c, 0x80001002, 0xAABBCCDD);
+    op_swl(f.c, 0x80001005, 0xAABBCCDD);
+    CHECK_EQ(ld32(f.c, 0x80001000), 0xCCDD2211u);
+    CHECK_EQ(ld32(f.c, 0x80001004), 0x8877AABBu);
+}
+
+TEST(memory_mirrors_and_scratchpad) {
+    Fixture f;
+    st32(f.c, 0x00001234 & ~3u, 0xCAFEBABE);
+    CHECK_EQ(ld32(f.c, 0x80001234 & ~3u), 0xCAFEBABEu);
+    CHECK_EQ(ld32(f.c, 0xA0001234 & ~3u), 0xCAFEBABEu);
+    CHECK_EQ(ld32(f.c, 0x80201234 & ~3u), 0xCAFEBABEu);   // 2 MiB mirror
+    st16(f.c, 0x1F800010, 0xBEEF);
+    CHECK_EQ(ld16(f.c, 0x1F800010), 0xBEEFu);
+    CHECK_EQ(ld8s(f.c, 0x1F800011), 0xFFFFFFBEu);
+}
+
+TEST(cache_isolation_blocks_ram_writes) {
+    Fixture f;
+    st32(f.c, 0x80002000, 1);
+    f.c.sr |= SR_ISC;
+    st32(f.c, 0x80002000, 2);
+    f.c.sr &= ~SR_ISC;
+    CHECK_EQ(ld32(f.c, 0x80002000), 1u);
+}
+
+TEST(timer_counts_system_clock) {
+    Fixture f;
+    f.m.timers.write(0x124, 0x0000);   // timer 2, sysclock, free running
+    f.c.cycles += 1000;
+    CHECK_EQ(f.m.timers.read(0x120), 1000u);
+    f.m.timers.write(0x124, 0x0200);   // sysclock / 8
+    f.c.cycles += 800;
+    CHECK_EQ(f.m.timers.read(0x120), 100u);
+}
+
+TEST(bios_malloc_matches_kernel_layout) {
+    Fixture f;
+    f.m.bios.reset();
+    // InitHeap(0x80100000, 0x1000) then two allocations and a free
+    f.c.r[4] = 0x80100000;
+    f.c.r[5] = 0x1000;
+    f.c.r[9] = 0x39;
+    f.m.bios.call_vector(f.c, 0xA0);
+    f.c.r[4] = 10;
+    f.c.r[9] = 0x33;
+    f.m.bios.call_vector(f.c, 0xA0);
+    const uint32_t a = f.c.r[2];
+    f.c.r[4] = 20;
+    f.c.r[9] = 0x33;
+    f.m.bios.call_vector(f.c, 0xA0);
+    const uint32_t b = f.c.r[2];
+    // the first block header replaces the initial end marker at the heap
+    // start; sizes are rounded to 4
+    CHECK_EQ(a, 0x80100004u);
+    CHECK_EQ(b, a + 12 + 4);
+    CHECK_EQ(ld32(f.c, a - 4), 12u);           // used block header
+    f.c.r[4] = a;
+    f.c.r[9] = 0x34;
+    f.m.bios.call_vector(f.c, 0xA0);
+    CHECK_EQ(ld32(f.c, a - 4), 13u);           // free bit set
+}
+
+TEST(bios_rand_lcg) {
+    Fixture f;
+    f.m.bios.reset();
+    f.c.r[4] = 1;
+    f.c.r[9] = 0x30;   // srand(1)
+    f.m.bios.call_vector(f.c, 0xA0);
+    f.c.r[9] = 0x2F;
+    f.m.bios.call_vector(f.c, 0xA0);
+    CHECK_EQ(f.c.r[2], ((1u * 0x41C64E6Du + 0x3039u) >> 16) & 0x7FFFu);
+}
