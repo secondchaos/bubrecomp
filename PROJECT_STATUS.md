@@ -47,8 +47,8 @@ identical through a full round of play.
 * High score name entry — verify
 * Function database: name the remaining state functions and score/extend
   logic (title codes, debug menu, decompressor, RI pad driver are named)
-* Memory card emulation (not needed for Bubble Bobble; Rainbow Islands
-  does not save either as far as known)
+* Memory card: not needed – no program on the disc references memory card
+  files (`bu00:`) or card functions; the card slots are emulated as empty
 * Packaging: `cmake --install` with desktop entry exists; binaries can
   never be distributed (they contain translated game code)
 
