@@ -1,5 +1,11 @@
-# ---- Proprietary game data: NEVER commit -------------------------------
-# disc images
+# BubRecomp – files that must never be published.
+#
+# The repository contains only independently written code and documentation.
+# Everything that comes from the original game (disc images, executables,
+# extracted files, code generated from them) and everything derived from
+# running it (screenshots, recordings, RAM dumps, saves) stays local.
+
+# ---- Original game: disc images --------------------------------------------
 *.bin
 *.BIN
 *.cue
@@ -7,26 +13,60 @@
 *.iso
 *.ISO
 *.img
-*.chd
+*.IMG
 *.ccd
+*.CCD
 *.sub
+*.SUB
 *.mdf
+*.MDF
 *.mds
+*.MDS
+*.chd
+*.CHD
+*.cdi
+*.nrg
+*.toc
 *.ecm
 *.pbp
+*.PBP
+*.m3u
+*.7z
+*.zip
+*.rar
+
+# ---- Original game: directories for user-supplied data ----------------------
 iso/
-# files extracted from the disc and everything derived from them
+isos/
+disc/
+discs/
+roms/
+original/
+original_game/
+game_data/
+
+# ---- Original game: files extracted from the disc and code derived from it --
+# tools/prepare.py writes the extracted executables to extracted/ and the
+# recompiled (translated) game program to generated/.
 extracted/
+extracted_assets/
 assets/
-# PS-X executables and raw game files
+generated/
+# PS-X executables and raw game file types
 *.EXE
 *.exe
 SLES_*
 SCES_*
+SLUS_*
+SCUS_*
+SLPS_*
+SYSTEM.CNF
 *.STR
+*.XA
 *.TIM
 *.VB
 *.VH
+*.VAB
 *.SEP
 *.SEQ
 *.MAP
@@ -35,36 +75,71 @@ SCES_*
 *.AM
 *.REC
 *.PC
-# generated code produced from the original executable (contains the
-# translated game program and its embedded data)
-generated/
-# reverse-engineering databases (contain disassembly of the original)
-analysis/ghidra/
-*.gpr
-*.rep/
-# memory cards / save states / recordings
+*.DAT
+*.PAK
+
+# ---- PlayStation BIOS images (needed only by the reference emulator) -------
+scph*
+SCPH*
+bios/*.bin
+
+# ---- Output that shows or contains original game content -------------------
+# screenshots, frame dumps, recordings, RAM/VRAM dumps, saves
+*.bmp
+*.BMP
+*.png
+*.wav
+*.mp4
+*.mkv
+*.avi
+*.webm
+*.gif
+*.raw
+*.dump
 *.mcd
 *.mcr
+*.mc
+*.srm
 *.sav
 *.state
-recordings/
 screenshots/
+recordings/
+captures/
+dumps/
 
-# ---- Build output ----------------------------------------------------------
+# ---- Reverse-engineering databases (contain disassembly of the original) ---
+analysis/
+ghidra_work/
+*.gpr
+*.rep/
+*.gzf
+
+# ---- Build output -----------------------------------------------------------
 build/
 build-*/
 cmake-build-*/
 out/
+dist/
+debug/
 *.o
+*.obj
 *.a
 *.so
+*.so.*
 compile_commands.json
+CMakeUserPresets.json
 
-# ---- Tools / editors -------------------------------------------------------
+# ---- Tools, caches, logs ----------------------------------------------------
+# .cache/ holds the locally built reference emulator, BIOS copies and
+# comparison output
+.cache/
 __pycache__/
 *.pyc
 .venv/
-.cache/
+venv/
+*.log
+
+# ---- Editors / OS -----------------------------------------------------------
 .vscode/
 .idea/
 *.swp
