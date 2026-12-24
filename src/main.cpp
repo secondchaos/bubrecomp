@@ -28,6 +28,8 @@ void usage() {
         "  --wav FILE         headless: record audio\n"
         "  --input FILE       headless: input script\n"
         "  --trace-bios       log BIOS calls\n"
+        "  --expect-program P headless: exit 1 unless program P is running at the end\n"
+        "                     and no code needed the interpreter\n"
         "  --log-level L      trace|debug|info|warn|error\n");
 }
 
@@ -59,6 +61,7 @@ int main(int argc, char** argv) {
     app::HeadlessHost host;
     std::string disc_path;
     bool trace_bios = false;
+    std::string expect_program;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
@@ -124,6 +127,7 @@ int main(int argc, char** argv) {
             std::string err;
             if (!host.script.load(next(), &err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
         } else if (a == "--trace-bios") trace_bios = true;
+        else if (a == "--expect-program") expect_program = next();
         else if (a == "--log-level") {
             const std::string l = next();
             if (l == "trace") logx::set_level(logx::Level::Trace);
@@ -150,5 +154,12 @@ int main(int argc, char** argv) {
     psx::dump_block_trace(machine->code);
     LOG_INFO("main", "ran %llu frames, %llu interpreted calls", (unsigned long long)host.frames(),
              (unsigned long long)machine->code.interpreted_calls());
+    if (!expect_program.empty()) {
+        const psx::Module* active = machine->code.active();
+        const bool ok = active && expect_program == active->id && machine->code.interpreted_calls() == 0;
+        std::printf("expect-program %s: %s (active %s)\n", expect_program.c_str(), ok ? "PASS" : "FAIL",
+                    active ? active->id : "none");
+        return ok ? 0 : 1;
+    }
     return 0;
 }

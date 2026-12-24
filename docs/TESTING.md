@@ -45,6 +45,10 @@ frames) and screenshots are compared.
   the bonus item graphics (uploaded to VRAM before the item table is copied).
 * **Frame pacing**: the game-frame counter, double buffer phase and DrawSync
   wait match the reference frame by frame (GPU time model).
+* **Whole game**: the scripted 1-player game continues until game over in
+  both runs at the same time; afterwards the attract demo starts a few
+  frames earlier in the recompilation (title → demo transition timing) and
+  shows the same rounds.
 * **Earlier phases**: boot, legal screens, intro FMVs (timing to the frame),
   menu: visually identical; XA audio envelope correlation 0.98.
 
@@ -68,7 +72,7 @@ frames) and screenshots are compared.
 | 2 player game | | runs | ◐ not compared | |
 | Attract demo | | runs | ✔ visually | |
 | Options screen | | | ◐ | |
-| Sound effects, music (SPU) | libsnd SEQ/VAB | plays | ◐ level not yet compared | output ≈1.37× louder than Beetle for XA |
+| Sound effects, music (SPU) | libsnd SEQ/VAB | envelope correlation 0.965 with the reference in round 1 | ✔ verified | Beetle attenuates its output to 75 %, we output the hardware level |
 | CD-DA track 2 | | implemented | ◐ not yet observed in use | |
 | Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |
 | PAL timing 49.76 Hz | | exact | ✔ | |

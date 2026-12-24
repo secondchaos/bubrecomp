@@ -35,8 +35,9 @@ identical through a full round of play.
 ## Outstanding
 
 * Systematic comparison of later rounds, boss and endings; 2-player mode
-* Audio level comparison of SPU music / sound effects with the reference;
-  check the XA level difference (≈1.37× louder than Beetle)
+* Audio: in-game music/effects and XA match the reference (envelope
+  correlation 0.965/0.98; Beetle attenuates its output to 75 %, explaining
+  the level difference) – reverb not compared separately yet
 * Options screen, high score name entry, continue — verify
 * CD-DA track 2: find out where the game uses it, verify playback
 * Function database: name the remaining state functions, score/extend

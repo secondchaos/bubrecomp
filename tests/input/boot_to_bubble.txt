@@ -1,0 +1,9 @@
+# Smoke test: boot -> intro skip -> select Bubble Bobble (see round1_full.txt).
+# Phase 1: MENU1/boot-loader frame counter at 0x80041974 reaches 100.
+sync 80041974=64
+1983 start
+1993 -
+2183 start
+2193 -
+2433 cross
+2443 -

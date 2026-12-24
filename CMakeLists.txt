@@ -90,3 +90,9 @@ add_executable(bb_tests tests/test_main.cpp tests/test_gte.cpp tests/test_cpu_op
 target_include_directories(bb_tests PRIVATE src tests)
 target_link_libraries(bb_tests PRIVATE psxrt)
 add_test(NAME unit COMMAND bb_tests)
+# Needs the disc recorded by tools/prepare.py: boots through the intro and the
+# menu into Bubble Bobble.
+add_test(NAME boot_to_bubble
+         COMMAND bubblebobble --headless --frames 4000 --input ${CMAKE_SOURCE_DIR}/tests/input/boot_to_bubble.txt
+                 --expect-program BUBBLE --out ${CMAKE_BINARY_DIR}/test_out
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
