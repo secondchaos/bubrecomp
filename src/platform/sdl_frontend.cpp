@@ -191,7 +191,7 @@ int run_sdl_frontend(int argc, char** argv) {
         else if (a == "--debug") logx::set_level(logx::Level::Debug);
         else if (a == "--open-menu") open_menu = true;
         else if (a == "--inject-keys") inject_keys = next();   // testing: comma separated SDL key names
-        else if (a == "--snapshot") {   // --snapshot FRAMES FILE: save the window output and quit (testing)
+        else if (a == "--snapshot") {   // --snapshot FRAMES FILE: save the window output after FRAMES emulated frames and quit
             snapshot_frames = std::atoi(next().c_str());
             snapshot_path = next();
         }
@@ -261,26 +261,23 @@ int run_sdl_frontend(int argc, char** argv) {
                               [&] { running = false; },
                               [&](bool on) { host.set_menu_pause(on); }});
         if (open_menu) menu.toggle();
+        // testing aid: "Key" or "Key@N" (N = emulated frames before the press)
+        std::vector<std::pair<int, SDL_Keycode>> injected;
         for (size_t p = 0; p < inject_keys.size();) {
             size_t q = inject_keys.find(',', p);
             if (q == std::string::npos) q = inject_keys.size();
-            SDL_Event ev{};
-            ev.type = SDL_KEYDOWN;
-            ev.key.keysym.sym = SDL_GetKeyFromName(inject_keys.substr(p, q - p).c_str());
-            ev.key.keysym.scancode = SDL_GetScancodeFromKey(ev.key.keysym.sym);
-            SDL_PushEvent(&ev);
-            ev.type = SDL_KEYUP;
-            SDL_PushEvent(&ev);
+            std::string item = inject_keys.substr(p, q - p);
+            int at = 0;
+            if (const size_t a = item.find('@'); a != std::string::npos) {
+                at = std::atoi(item.c_str() + a + 1);
+                item.resize(a);
+            }
+            injected.emplace_back(at, SDL_GetKeyFromName(item.c_str()));
             p = q + 1;
         }
-        int presented = 0;
+        size_t next_injected = 0;
         const Video::Overlay overlay = [&](Video& v) {
             menu.draw(v);
-            if (snapshot_frames >= 0 && ++presented >= snapshot_frames) {
-                v.save_output(snapshot_path);
-                snapshot_frames = -1;
-                running = false;
-            }
             if (!notice.empty() && Clock::now() < notice_until && !menu.is_open()) {
                 int ow = 0, oh = 0;
                 v.output_size(ow, oh);
@@ -289,8 +286,23 @@ int run_sdl_frontend(int argc, char** argv) {
                 v.fill_rect(4 * scale, oh - 14 * scale, tw + 8 * scale, 12 * scale, 0, 0, 0, 160);
                 v.draw_text(8 * scale, oh - 12 * scale, notice, scale, 255, 255, 255);
             }
+            if (snapshot_frames >= 0 && host.frames() >= (uint64_t)snapshot_frames) {
+                v.save_output(snapshot_path);
+                snapshot_frames = -1;
+                running = false;
+            }
         };
         while (running) {
+            while (next_injected < injected.size() && (uint64_t)injected[next_injected].first <= host.frames()) {
+                SDL_Event ev{};
+                ev.type = SDL_KEYDOWN;
+                ev.key.keysym.sym = injected[next_injected].second;
+                ev.key.keysym.scancode = SDL_GetScancodeFromKey(ev.key.keysym.sym);
+                SDL_PushEvent(&ev);
+                ev.type = SDL_KEYUP;
+                SDL_PushEvent(&ev);
+                next_injected++;
+            }
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
                 input.handle_event(e);
