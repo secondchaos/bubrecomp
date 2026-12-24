@@ -37,6 +37,10 @@ frames) and screenshots are compared.
   * the HUD blink counter (0x801767E8, constant offset of 8 frames from the
     title/intro timing) and one counter at 0x80177654 that is set before the
     round,
+  * the libsnd sequencer state (0x801775D0, 0x8017764C, …) in single
+    snapshots only (sub-frame phase of the timer tick); round 1, the
+    2-player game and the round-100 boss were re-verified with the sound
+    state included after the timer fix,
   * transient double-buffered sprite scratch (0x8017BC64..) and sequencer
     state (0x80178F80..) in single snapshots (sampling phase within a frame),
   * a graphics buffer at 0x8017C064..0x8017CB88 that is rewritten every 320
