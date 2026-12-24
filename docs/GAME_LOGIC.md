@@ -138,3 +138,12 @@ Bubbles follow the round's airflow map (set up by `airflow_setup`,
 * The three cheat sequences are built at run time (pointer structures at
   0x801682E8, 0x801766F0, 0x801766F8); their button lists are not yet
   extracted.
+
+## Best 5 / name entry
+
+The best-5 table lives at 0x80055FA4 (5 entries of 12 bytes: score as u32,
+round + 1 as byte, a flag byte, 3 initials; default 30000 each). After
+game over `name_entry` (0x800232A0) inserts the player's score if it
+reaches an entry, shows "ENTER 1UP/2UP INITIALS !" and lets the player pick
+three letters with Left/Right, each confirmed with Cross. No memory card is
+used, so the table resets at power-on.

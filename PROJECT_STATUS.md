@@ -44,7 +44,6 @@ identical through a full round of play.
   correlation 0.965/0.98; Beetle attenuates its output to 75 %, explaining
   the level difference); reverb is implemented but unused by both games
   (Rainbow Islands sets voice reverb bits, never the master enable/volume)
-* High score name entry — verify
 * Function database: name the remaining state functions and score/extend
   logic (title codes, debug menu, decompressor, RI pad driver are named)
 * Memory card: not needed – no program on the disc references memory card
