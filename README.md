@@ -89,9 +89,18 @@ Game controllers (Xbox, PlayStation, generic SDL controllers) are mapped to
 the PlayStation layout by position (south button = Cross); the first
 controller is player 1, the second player 2. The left stick works as d-pad.
 
-Frontend keys: **F11** or **Alt+Enter** fullscreen, **F2** TV canvas / crop,
-**F3** or **Pause** pause, **Tab** (hold) fast forward, **+ / -** volume,
-**Esc** quit.
+Frontend keys: **F1** or **Esc** (controller: **Guide**) settings menu,
+**F11** or **Alt+Enter** fullscreen, **F2** TV canvas / crop, **F3** or
+**Pause** pause, **Tab** (hold) fast forward, **+ / -** volume, **F12**
+screenshot (4:3 BMP in `~/Pictures/bubblebobble-recomp/`, or `screenshots/`
+next to the configuration file).
+
+The settings menu (game paused while open) switches fullscreen, integer
+scaling, smooth filtering, TV canvas / cropped picture, vsync and volume,
+and remaps the keyboard keys of both players and the controller buttons
+(Enter/A: rebind, then press the new key or button; Del/Y: clear). Quit the
+program from the menu or by closing the window. Everything is saved to the
+configuration file.
 
 ## Configuration
 

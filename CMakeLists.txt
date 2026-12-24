@@ -80,6 +80,8 @@ add_executable(bubblebobble
   src/platform/audio_out.cpp
   src/platform/video_gl.cpp
   src/platform/input.cpp
+  src/platform/menu.cpp
+  src/platform/font.cpp
 )
 target_include_directories(bubblebobble PRIVATE src)
 target_link_libraries(bubblebobble PRIVATE bbgen psxrt PkgConfig::SDL2 OpenGL::GL pthread)

@@ -29,7 +29,8 @@ identical through a full round of play.
   behaviour-exact heap allocator
 * SDL2 frontend: window/fullscreen, OpenGL presentation (4:3 PAL canvas,
   crop, integer scaling), audio, keyboard + game controllers for two
-  players, persistent configuration, pause, fast forward
+  players, persistent configuration, pause, fast forward, in-game settings
+  menu with key/button remapping, screenshots, on-screen notices
 * Unit tests, automated reference comparison (docs/TESTING.md)
 * Reverse engineering of the game structure, RNG, tuning parameters,
   player and enemy routines (docs/GAME_LOGIC.md, symbols/)
@@ -45,7 +46,6 @@ identical through a full round of play.
 * High score name entry — verify
 * Function database: name the remaining state functions, score/extend
   logic, cheat sequences
-* Frontend: in-game menu for settings/key binding, screenshot key
 * Memory card emulation (not needed for Bubble Bobble; Rainbow Islands
   does not save either as far as known)
 * Release packaging (AppImage-style bundle that runs prepare.py on first
@@ -71,5 +71,5 @@ identical through a full round of play.
 1. Extend `tools/refcompare.py` scenarios: attract demo, ending,
    Rainbow Islands gameplay.
 2. Reverb comparison.
-3. Settings menu in the frontend, key remapping UI.
-4. Name more functions in `symbols/BUBBLE_EXE.toml`.
+3. Name more functions in `symbols/*.toml`.
+4. Release packaging.

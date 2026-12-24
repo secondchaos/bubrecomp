@@ -90,4 +90,58 @@ void Input::state(psx::PadState& p1, psx::PadState& p2) const {
     p2.buttons = b[1];
 }
 
+void Input::set_key(int port, int action, SDL_Scancode sc) {
+    // a key drives one action of one pad only
+    if (sc != SDL_SCANCODE_UNKNOWN)
+        for (auto& p : keys_)
+            for (auto& k : p)
+                if (k == sc) k = SDL_SCANCODE_UNKNOWN;
+    keys_[port][action] = sc;
+}
+
+std::string Input::pad_element(int action) const {
+    if (pad_buttons_[action] != SDL_CONTROLLER_BUTTON_INVALID) {
+        const char* n = SDL_GameControllerGetStringForButton(pad_buttons_[action]);
+        return n ? n : "";
+    }
+    if (pad_axes_[action] != SDL_CONTROLLER_AXIS_INVALID) {
+        const char* n = SDL_GameControllerGetStringForAxis(pad_axes_[action]);
+        return n ? n : "";
+    }
+    return "";
+}
+
+void Input::set_pad_button(int action, SDL_GameControllerButton b) {
+    for (int i = 0; i < 16; i++)
+        if (pad_buttons_[i] == b) pad_buttons_[i] = SDL_CONTROLLER_BUTTON_INVALID;
+    pad_buttons_[action] = b;
+    pad_axes_[action] = SDL_CONTROLLER_AXIS_INVALID;
+}
+
+void Input::set_pad_axis(int action, SDL_GameControllerAxis a) {
+    for (int i = 0; i < 16; i++)
+        if (pad_axes_[i] == a) pad_axes_[i] = SDL_CONTROLLER_AXIS_INVALID;
+    pad_axes_[action] = a;
+    pad_buttons_[action] = SDL_CONTROLLER_BUTTON_INVALID;
+}
+
+void Input::clear_pad(int action) {
+    pad_buttons_[action] = SDL_CONTROLLER_BUTTON_INVALID;
+    pad_axes_[action] = SDL_CONTROLLER_AXIS_INVALID;
+}
+
+void Input::store(Config& cfg) const {
+    for (int p = 0; p < 2; p++) {
+        auto& map = p == 0 ? cfg.keys_p1 : cfg.keys_p2;
+        map.clear();
+        for (int b = 0; b < 16; b++)
+            if (keys_[p][b] != SDL_SCANCODE_UNKNOWN) map[kPadActions[b]] = SDL_GetScancodeName(keys_[p][b]);
+    }
+    cfg.pad.clear();
+    for (int b = 0; b < 16; b++) {
+        const std::string e = pad_element(b);
+        if (!e.empty()) cfg.pad[kPadActions[b]] = e;
+    }
+}
+
 }  // namespace platform

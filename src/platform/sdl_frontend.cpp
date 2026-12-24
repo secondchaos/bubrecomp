@@ -12,6 +12,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -21,6 +22,7 @@
 #include "platform/audio_out.h"
 #include "platform/config.h"
 #include "platform/input.h"
+#include "platform/menu.h"
 #include "platform/video_gl.h"
 #include "psx/machine.h"
 #include "psx/timing.h"
@@ -54,7 +56,8 @@ public:
         }
         frames_++;
         pace(m.gpu.pal());
-        while (paused_.load() && !quit_.load()) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        while ((paused_.load() || menu_paused_.load()) && !quit_.load())
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     void audio(const int16_t* frames, size_t count) override {
         if (!fast_forward_.load()) audio_.push(frames, count);
@@ -82,6 +85,7 @@ public:
     void set_fast_forward(bool on) { fast_forward_.store(on); }
     void toggle_pause() { paused_.store(!paused_.load()); }
     bool paused() const { return paused_.load(); }
+    void set_menu_pause(bool on) { menu_paused_.store(on); }
     void toggle_crop() { crop_.store(!crop_.load()); }
     bool crop() const { return crop_.load(); }
     uint64_t frames() const { return frames_.load(); }
@@ -116,7 +120,7 @@ private:
     int img_w_ = 0, img_h_ = 0;
     bool new_frame_ = false;
     std::atomic<uint32_t> pads_{0};
-    std::atomic<bool> quit_{false}, fast_forward_{false}, paused_{false}, crop_{false};
+    std::atomic<bool> quit_{false}, fast_forward_{false}, paused_{false}, menu_paused_{false}, crop_{false};
     std::atomic<uint64_t> frames_{0};
     Clock::time_point deadline_{};
 };
@@ -138,6 +142,32 @@ std::string find_disc(const std::string& configured) {
     return {};
 }
 
+// Saves the picture as a 4:3 BMP (lines doubled for 240/288-line modes,
+// width resampled to 4:3). Returns the file name or "" on failure.
+std::string save_screenshot(const std::vector<uint32_t>& img, int w, int h, const std::string& config_path) {
+    namespace fs = std::filesystem;
+    if (w <= 0 || h <= 0) return {};
+    const int oh = h < 400 ? h * 2 : h, ow = oh * 4 / 3;
+    std::vector<uint32_t> out((size_t)ow * oh);
+    for (int y = 0; y < oh; y++)
+        for (int x = 0; x < ow; x++)
+            out[(size_t)y * ow + x] = img[(size_t)(y * h / oh) * w + (size_t)x * w / ow] | 0xFF000000u;
+    const char* home = std::getenv("HOME");
+    fs::path dir = home && fs::is_directory(fs::path(home) / "Pictures") ? fs::path(home) / "Pictures" / "bubblebobble-recomp"
+                                                                        : fs::path(config_path).parent_path() / "screenshots";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    char name[64];
+    const std::time_t t = std::time(nullptr);
+    std::strftime(name, sizeof name, "bb_%Y%m%d_%H%M%S.bmp", std::localtime(&t));
+    const std::string path = (dir / name).string();
+    SDL_Surface* s = SDL_CreateRGBSurfaceWithFormatFrom(out.data(), ow, oh, 32, ow * 4, SDL_PIXELFORMAT_ARGB8888);
+    if (!s) return {};
+    const int rc = SDL_SaveBMP(s, path.c_str());
+    SDL_FreeSurface(s);
+    return rc == 0 ? path : std::string();
+}
+
 }  // namespace
 }  // namespace platform
 
@@ -146,6 +176,10 @@ int run_sdl_frontend(int argc, char** argv) {
     std::string config_path = Config::default_path();
     std::string disc_arg, log_file;
     int force_fullscreen = -1;
+    bool open_menu = false;
+    std::string inject_keys;
+    int snapshot_frames = -1;
+    std::string snapshot_path;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
@@ -155,6 +189,12 @@ int run_sdl_frontend(int argc, char** argv) {
         else if (a == "--windowed") force_fullscreen = 0;
         else if (a == "--log") log_file = next();
         else if (a == "--debug") logx::set_level(logx::Level::Debug);
+        else if (a == "--open-menu") open_menu = true;
+        else if (a == "--inject-keys") inject_keys = next();   // testing: comma separated SDL key names
+        else if (a == "--snapshot") {   // --snapshot FRAMES FILE: save the window output and quit (testing)
+            snapshot_frames = std::atoi(next().c_str());
+            snapshot_path = next();
+        }
     }
     if (!log_file.empty()) logx::set_file(log_file);
 
@@ -208,32 +248,84 @@ int run_sdl_frontend(int argc, char** argv) {
         int w = 0, h = 0;
         bool have_frame = false;
         bool running = true;
+        std::string notice;
+        Clock::time_point notice_until{};
+        auto notify = [&](const std::string& text) {
+            notice = text;
+            notice_until = Clock::now() + std::chrono::seconds(2);
+            LOG_INFO("main", "%s", text.c_str());
+        };
+        Menu menu(video, audio, input,
+                  Menu::Hooks{[&] { return host.crop(); },
+                              [&](bool on) { if (on != host.crop()) host.toggle_crop(); },
+                              [&] { running = false; },
+                              [&](bool on) { host.set_menu_pause(on); }});
+        if (open_menu) menu.toggle();
+        for (size_t p = 0; p < inject_keys.size();) {
+            size_t q = inject_keys.find(',', p);
+            if (q == std::string::npos) q = inject_keys.size();
+            SDL_Event ev{};
+            ev.type = SDL_KEYDOWN;
+            ev.key.keysym.sym = SDL_GetKeyFromName(inject_keys.substr(p, q - p).c_str());
+            ev.key.keysym.scancode = SDL_GetScancodeFromKey(ev.key.keysym.sym);
+            SDL_PushEvent(&ev);
+            ev.type = SDL_KEYUP;
+            SDL_PushEvent(&ev);
+            p = q + 1;
+        }
+        int presented = 0;
+        const Video::Overlay overlay = [&](Video& v) {
+            menu.draw(v);
+            if (snapshot_frames >= 0 && ++presented >= snapshot_frames) {
+                v.save_output(snapshot_path);
+                snapshot_frames = -1;
+                running = false;
+            }
+            if (!notice.empty() && Clock::now() < notice_until && !menu.is_open()) {
+                int ow = 0, oh = 0;
+                v.output_size(ow, oh);
+                const int scale = std::max(1, oh / 360);
+                const int tw = Video::text_width(notice, scale);
+                v.fill_rect(4 * scale, oh - 14 * scale, tw + 8 * scale, 12 * scale, 0, 0, 0, 160);
+                v.draw_text(8 * scale, oh - 12 * scale, notice, scale, 255, 255, 255);
+            }
+        };
         while (running) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
                 input.handle_event(e);
                 if (e.type == SDL_QUIT) running = false;
+                if (menu.handle_event(e)) continue;
                 if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                     const SDL_Keycode k = e.key.keysym.sym;
                     const bool alt = e.key.keysym.mod & KMOD_ALT;
-                    if (k == SDLK_ESCAPE) running = false;
+                    if (k == SDLK_ESCAPE) menu.toggle();
                     else if (k == SDLK_F11 || (k == SDLK_RETURN && alt)) video.toggle_fullscreen();
                     else if (k == SDLK_F2) host.toggle_crop();
-                    else if (k == SDLK_PAUSE || k == SDLK_F3) host.toggle_pause();
-                    else if (k == SDLK_PLUS || k == SDLK_KP_PLUS) audio.set_volume(std::min(200, audio.volume() + 10));
-                    else if (k == SDLK_MINUS || k == SDLK_KP_MINUS) audio.set_volume(std::max(0, audio.volume() - 10));
-                    else if (k == SDLK_TAB) host.set_fast_forward(true);
+                    else if (k == SDLK_PAUSE || k == SDLK_F3) {
+                        host.toggle_pause();
+                        notify(host.paused() ? "PAUSED" : "RESUMED");
+                    } else if (k == SDLK_PLUS || k == SDLK_KP_PLUS || k == SDLK_MINUS || k == SDLK_KP_MINUS) {
+                        const int d = (k == SDLK_PLUS || k == SDLK_KP_PLUS) ? 10 : -10;
+                        audio.set_volume(std::clamp(audio.volume() + d, 0, 200));
+                        notify("VOLUME " + std::to_string(audio.volume()) + "%");
+                    } else if (k == SDLK_F12) {
+                        const std::string path = have_frame ? save_screenshot(img, w, h, config_path) : std::string();
+                        notify(path.empty() ? "SCREENSHOT FAILED" : "SCREENSHOT SAVED");
+                        if (!path.empty()) LOG_INFO("main", "screenshot: %s", path.c_str());
+                    } else if (k == SDLK_TAB) host.set_fast_forward(true);
                 }
                 if (e.type == SDL_KEYUP && e.key.keysym.sym == SDLK_TAB) host.set_fast_forward(false);
             }
             psx::PadState p1, p2;
             input.state(p1, p2);
+            if (menu.is_open()) p1.buttons = p2.buttons = 0;
             host.set_pads(p1, p2);
             if (emu_done.load()) running = false;
             if (host.take_frame(img, w, h)) have_frame = true;
-            if (have_frame) video.present(img.data(), w, h);
-            else video.present_black();
-            if (!cfg.vsync) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            if (have_frame) video.present(img.data(), w, h, overlay);
+            else video.present_black(overlay);
+            if (!video.vsync() || menu.is_open() || host.paused()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         host.request_quit();
         emu.join();
@@ -242,8 +334,12 @@ int run_sdl_frontend(int argc, char** argv) {
             rc = 1;
         }
         cfg.fullscreen = video.fullscreen();
+        cfg.integer_scaling = video.integer_scaling();
+        cfg.linear_filter = video.linear_filter();
+        cfg.vsync = video.vsync();
         cfg.crop_overscan = host.crop();
         cfg.volume = audio.volume();
+        input.store(cfg);
         cfg.save(config_path);
     }
     SDL_Quit();
