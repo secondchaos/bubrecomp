@@ -1,0 +1,152 @@
+# Rainbow Islands: menu -> Rainbow Islands (right), Select/Start on the title (Start also inserts
+# a credit), then running right and firing rainbows. Frames relative to the MENU1 sync point.
+# Phase 1: MENU1/boot-loader frame counter at 0x80041974 reaches 100.
+sync 80041974=64
+1983 start
+1993 -
+2183 start
+2193 -
+2433 right
+2439 -
+2533 cross
+2543 -
+6100 select
+6106 -
+6150 start
+6156 -
+6300 select
+6306 -
+6350 start
+6356 -
+6500 select
+6506 -
+6550 start
+6556 -
+7200 right cross
+7210 right
+7260 square
+7266 -
+7320 right cross
+7330 right
+7380 square
+7386 -
+7440 right cross
+7450 right
+7500 square
+7506 -
+7560 right cross
+7570 right
+7620 square
+7626 -
+7680 right cross
+7690 right
+7740 square
+7746 -
+7800 right cross
+7810 right
+7860 square
+7866 -
+7920 right cross
+7930 right
+7980 square
+7986 -
+8040 right cross
+8050 right
+8100 square
+8106 -
+8160 right cross
+8170 right
+8220 square
+8226 -
+8280 right cross
+8290 right
+8340 square
+8346 -
+8400 right cross
+8410 right
+8460 square
+8466 -
+8520 right cross
+8530 right
+8580 square
+8586 -
+8640 right cross
+8650 right
+8700 square
+8706 -
+8760 right cross
+8770 right
+8820 square
+8826 -
+8880 right cross
+8890 right
+8940 square
+8946 -
+9000 right cross
+9010 right
+9060 square
+9066 -
+9120 right cross
+9130 right
+9180 square
+9186 -
+9240 right cross
+9250 right
+9300 square
+9306 -
+9360 right cross
+9370 right
+9420 square
+9426 -
+9480 right cross
+9490 right
+9540 square
+9546 -
+9600 right cross
+9610 right
+9660 square
+9666 -
+9720 right cross
+9730 right
+9780 square
+9786 -
+9840 right cross
+9850 right
+9900 square
+9906 -
+9960 right cross
+9970 right
+10020 square
+10026 -
+10080 right cross
+10090 right
+10140 square
+10146 -
+10200 right cross
+10210 right
+10260 square
+10266 -
+10320 right cross
+10330 right
+10380 square
+10386 -
+10440 right cross
+10450 right
+10500 square
+10506 -
+10560 right cross
+10570 right
+10620 square
+10626 -
+10680 right cross
+10690 right
+10740 square
+10746 -
+10800 right cross
+10810 right
+10860 square
+10866 -
+10920 right cross
+10930 right
+10980 square
+10986 -

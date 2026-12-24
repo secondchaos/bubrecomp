@@ -72,13 +72,15 @@ frames) and screenshots are compared.
 | Loading pauses (decompression) | round start, game over → title | same length as the reference (14/14, 7/7, 2/2, 54/55 frames) | ✔ verified | see TIMING.md (CPU / BIOS cost model) |
 | Continue screen | after losing all lives | "CONTINUE" counter shown | ✔ functional | |
 | Options screen | credits, mono/stereo, sound test | shown and navigable | ✔ functional | |
-| 2 player game | 2P start, join-in with 2P Start | both work ("THANK YOU!", credits) | ✔ functional | not compared with the reference |
+| 2 player game | 2P joins with Start in round 1 (`tests/input/two_player.txt`), mirrored inputs | game RAM identical to the reference for 1500 frames (known transients only) | ✔ verified | |
 | Attract demo | | runs | ✔ visually | |
 | Sound effects, music (SPU) | libsnd SEQ/VAB | envelope correlation 0.965 with the reference in round 1 | ✔ verified | Beetle attenuates its output to 75 %, we output the hardware level |
-| CD-DA track 2 | | implemented | ◐ not yet observed in use | |
+| CD-DA track 2 | | implemented | ✔ n/a | track 2 is a 182 s 1 kHz test tone (`1KHZTONE.WAV`); no program issues CdlPlay (Rainbow Islands only reads the TOC) |
 | Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |
 | PAL timing 49.76 Hz | | exact | ✔ | |
 | Lag frames / slowdown | GPU+CPU time | GPU time model | ✔ matches in round 1 | CPU time is an estimate |
+| Rainbow Islands gameplay | `tests/input/rainbow_play.txt` | title, credits, world map, round 1 playable (own SIO pad driver) | ✔ functional | not yet compared with the reference; its title sequence runs ≈58 frames earlier than in the reference |
+| Controller port (SIO0) | unit test `sio_digital_pad_protocol` | digital pad protocol 0x01/0x42 → 0x41 0x5A buttons, /ACK timing | ✔ | Rainbow Islands reads pads through SIO, Bubble Bobble through the BIOS |
 | Controllers, 2 players, hot-plug | | SDL GameController + keyboard | ✔ | analog modes not supported (game is digital) |
 | Memory card | not used by Bubble Bobble | – | – | |
 

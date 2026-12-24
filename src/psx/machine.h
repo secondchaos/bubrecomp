@@ -17,6 +17,7 @@
 #include "psx/irq.h"
 #include "psx/mdec.h"
 #include "psx/scheduler.h"
+#include "psx/sio.h"
 #include "psx/spu.h"
 #include "psx/timers.h"
 #include "recomp/code_registry.h"
@@ -78,6 +79,7 @@ public:
     Cdrom cdrom;
     Spu spu;
     Mdec mdec;
+    Sio0 sio;
     HleBios bios;
     CodeRegistry code;
     std::unique_ptr<Disc> disc;

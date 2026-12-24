@@ -141,3 +141,37 @@ TEST(icache_timing_model) {
     c.icache_on = false;
     CHECK_EQ(c.icache_fetch(0x80010000u, 2), 8u);
 }
+
+TEST(sio_digital_pad_protocol) {
+    Fixture f;
+    Sio0& s = f.m.sio;
+    PadState p1, p2;
+    p1.connected = true;
+    p1.buttons = 0x0008;   // Start
+    p2.connected = false;
+    s.set_pads(p1, p2);
+    s.write(0xE, 0x88);
+    s.write(0x8, 0x0D);
+    s.write(0xA, 0x1003);   // TX enable, select port 1, /ACK interrupt
+    const uint8_t tx[5] = {0x01, 0x42, 0x00, 0x00, 0x00};
+    const uint8_t expect[5] = {0xFF, 0x41, 0x5A, 0xF7, 0xFF};
+    for (int i = 0; i < 5; i++) {
+        s.write(0x0, tx[i]);
+        CHECK_EQ(s.read(0x4) & 0x2, 0u);    // still shifting
+        f.c.cycles += 8 * 0x88;
+        CHECK((s.read(0x4) & 0x2) != 0);    // byte received
+        CHECK_EQ(s.read(0x0) & 0xFF, (uint32_t)expect[i]);
+        f.c.cycles += 0x40;
+        const bool ack = (s.read(0x4) & 0x80) != 0;
+        CHECK_EQ(ack, i < 4);                // no /ACK after the last byte
+        CHECK_EQ((s.read(0x4) & 0x200) != 0, i < 4);
+        s.write(0xA, 0x1013);                // acknowledge
+        f.c.cycles += 64;
+    }
+    // port 2 is empty: no answer, no /ACK
+    s.write(0xA, 0x3003);
+    s.write(0x0, 0x01);
+    f.c.cycles += 8 * 0x88 + 0x40;
+    CHECK_EQ(s.read(0x0) & 0xFF, 0xFFu);
+    CHECK_EQ(s.read(0x4) & 0x80, 0u);
+}

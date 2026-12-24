@@ -51,6 +51,7 @@ add_library(psxrt STATIC
   src/psx/iso9660.cpp
   src/psx/machine.cpp
   src/psx/mdec.cpp
+  src/psx/sio.cpp
   src/psx/spu.cpp
   src/psx/timers.cpp
   src/bios/hle_bios.cpp

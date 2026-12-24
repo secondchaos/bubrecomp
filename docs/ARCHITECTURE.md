@@ -82,6 +82,7 @@ current analysis no code of the five programs needs it.
 | SPU | 24 voices, ADPCM, Gaussian interpolation, ADSR, sweeps, pitch modulation, noise, reverb (half-band resampled, 22.05 kHz), CD input, capture buffers, IRQ, manual and DMA transfers |
 | MDEC | RLE decoding, dequantisation, IDCT, YUV→RGB 15/24-bit, monochrome, DMA0/DMA1 with realistic throughput |
 | GTE | complete command set incl. UNR division and all flags (`gte.cpp`) |
+| SIO0 | controller port registers (DATA/STAT/MODE/CTRL/BAUD), byte timing from the baud rate, /ACK pulse and IRQ 7, digital pads on both ports, empty memory card slots (`sio.cpp`) |
 
 ## 4. HLE kernel (`src/bios/`)
 

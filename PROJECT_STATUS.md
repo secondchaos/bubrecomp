@@ -23,6 +23,8 @@ identical through a full round of play.
   GPU (software rasterizer, timing model, PAL/NTSC video timing), CD-ROM
   (register level, XA, CD-DA, seek model), SPU (voices, ADSR, reverb, CD
   input), MDEC
+* SIO0 controller port at register level (digital pads), used by Rainbow
+  Islands' own pad driver
 * HLE kernel incl. exception/interrupt entry, events, pads, Exec,
   behaviour-exact heap allocator
 * SDL2 frontend: window/fullscreen, OpenGL presentation (4:3 PAL canvas,
@@ -34,14 +36,13 @@ identical through a full round of play.
 
 ## Outstanding
 
-* Systematic comparison of the ending and 2-player mode with the reference
+* Systematic comparison of the ending with the reference
   (round 100 boss fight and the loading pauses already match, see
   docs/TESTING.md)
 * Audio: in-game music/effects and XA match the reference (envelope
   correlation 0.965/0.98; Beetle attenuates its output to 75 %, explaining
   the level difference) – reverb not compared separately yet
 * High score name entry — verify
-* CD-DA track 2: find out where the game uses it, verify playback
 * Function database: name the remaining state functions, score/extend
   logic, cheat sequences
 * Frontend: in-game menu for settings/key binding, screenshot key
@@ -67,8 +68,8 @@ identical through a full round of play.
 
 ## Next steps
 
-1. Extend `tools/refcompare.py` scenarios: 2 players, attract demo,
-   ending.
+1. Extend `tools/refcompare.py` scenarios: attract demo, ending,
+   Rainbow Islands gameplay.
 2. Reverb comparison.
 3. Settings menu in the frontend, key remapping UI.
 4. Name more functions in `symbols/BUBBLE_EXE.toml`.

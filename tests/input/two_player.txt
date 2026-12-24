@@ -1,0 +1,58 @@
+# Two-player game: 1P starts, 2P joins with Start at the beginning of round 1; mirrored inputs.
+# Phase 1: MENU1/boot-loader frame counter at 0x80041974 reaches 100.
+sync 80041974=64
+1983 start
+1993 -
+2183 start
+2193 -
+2433 cross
+2443 -
+# Phase 2: BUBBLE.EXE's VSync counter (0x8005CF8C) reaches 64.
+sync 8005CF8C=40
+191 start
+201 -
+291 cross
+301 -
+391 cross
+401 -
+491 start
+501 -
+# Phase 3: round start.
+sync 00009010=00BC6147
+60 right p2:left
+100 -
+110 square p2:square
+116 -
+140 cross p2:cross
+146 -
+170 left p2:right
+210 left p2:right square p2:square
+216 left p2:right
+250 -
+270 cross p2:cross
+276 -
+300 p2:start
+306 -
+310 square p2:square
+316 -
+330 right p2:left
+370 right p2:left cross p2:cross
+376 right p2:left
+410 -
+430 square p2:square
+436 -
+460 square p2:square
+466 -
+510 left p2:right cross p2:cross
+516 left p2:right
+560 -
+610 square p2:square
+616 -
+660 right p2:left
+700 -
+720 cross p2:cross square p2:square
+726 -
+800 left p2:right
+840 -
+860 square p2:square
+866 -

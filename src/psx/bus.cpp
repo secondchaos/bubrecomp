@@ -21,12 +21,11 @@ uint32_t io_read(Machine& m, uint32_t p, Width w) {
     const uint32_t off = p - 0x1F801000;
     if (off < 0x24) return m.mem_ctrl[off / 4];
     if (off == 0x60) return m.ram_size_reg;
-    if (off >= 0x40 && off < 0x60) {
-        // SIO0/SIO1: controllers are handled by the HLE BIOS; report idle.
-        if (off == 0x44) return 0x00000007;   // TX ready, RX empty
-        if (off == 0x54) return 0x00000005;
-        return 0;
+    if (off >= 0x40 && off < 0x50) {
+        const uint32_t v = m.sio.read(off - 0x40);
+        return (p & 1) ? (v >> 8) : v;
     }
+    if (off >= 0x50 && off < 0x60) return off == 0x54 ? 0x00000005 : 0;   // SIO1: idle
     if (off == 0x70) return m.irq.stat();
     if (off == 0x74) return m.irq.mask();
     if (off >= 0x80 && off < 0x100) {
@@ -58,7 +57,6 @@ void io_write(Machine& m, uint32_t p, uint32_t v, Width w) {
     const uint32_t off = p - 0x1F801000;
     if (off < 0x24) { m.mem_ctrl[off / 4] = v; return; }
     if (off == 0x60) { m.ram_size_reg = v; return; }
-    if (off >= 0x40 && off < 0x60) return;
     if (off == 0x70) { m.irq.write_stat(v); return; }
     if (off == 0x74) { m.irq.write_mask(v); return; }
     if (off >= 0x80 && off < 0x100) {
@@ -86,6 +84,11 @@ void io_write(Machine& m, uint32_t p, uint32_t v, Width w) {
         }
         return;
     }
+    if (off >= 0x40 && off < 0x50) {
+        m.sio.write((off - 0x40) & ~1u, (p & 1) ? (v << 8) : v);
+        return;
+    }
+    if (off >= 0x50 && off < 0x60) return;   // SIO1 (serial cable): not connected
     if (off >= 0x1000 && off < 0x1100) return;   // POST / expansion 2
     warn_once(p, "unhandled I/O write");
 }

@@ -17,6 +17,7 @@ Machine::Machine(Host* h)
       gpu(*this),
       cdrom(*this),
       spu(*this),
+      sio(*this),
       bios(*this),
       host(h) {
     cpu.ram = ram.data();
@@ -76,6 +77,7 @@ void Machine::on_vblank() {
         PadState p1, p2;
         host->poll_pads(p1, p2);
         bios.set_pads(p1, p2);
+        sio.set_pads(p1, p2);
         if (host->quit_requested()) throw QuitRequest{};
     }
     bios.on_vblank();

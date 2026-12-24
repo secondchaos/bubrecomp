@@ -85,7 +85,8 @@ to the loader which loads `BUBBLE.EXE` or `RAINBOW.EXE` the same way.
   (GP1(08h)=0x08, horizontal range 0x274–0xC74, lines 55–295). The menu uses
   320×240 with GTE-transformed textured polygons, the FMVs 320×224 24-bit.
 * **Audio:** libspu + libsnd (SEQ/VAB sequences, `This is not SEQ Data`
-  strings), XA-ADPCM in the movies, CD-DA track 2.
+  strings), XA-ADPCM in the movies. CD-DA track 2 is only a 1 kHz test tone
+  (exposed as `1KHZTONE.WAV`) and is never played.
 * **CD:** libcd in the menus/games (`CdInit`, `CdRead`, streaming with
   `ReadS`, XA filter), the loader's own driver at boot.
 * **MDEC:** FMV decoding (libpress, `DecDCTin/DecDCTout`, 24-bit output,
