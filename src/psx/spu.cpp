@@ -126,7 +126,10 @@ void Spu::write(uint32_t off, uint16_t v) {
     switch (off) {
         case 0x180: main_vol_[0].reg = v; if (!(v & 0x8000)) main_vol_[0].level = (int16_t)(v << 1); break;
         case 0x182: main_vol_[1].reg = v; if (!(v & 0x8000)) main_vol_[1].level = (int16_t)(v << 1); break;
-        case 0x184: reverb_vol_[0] = (int16_t)v; break;
+        case 0x184:
+            if ((int16_t)v != reverb_vol_[0]) LOG_DEBUG("spu", "reverb volume L %d", (int16_t)v);
+            reverb_vol_[0] = (int16_t)v;
+            break;
         case 0x186: reverb_vol_[1] = (int16_t)v; break;
         case 0x188: kon_ = (kon_ & 0xFFFF0000u) | v; for (int i = 0; i < 16; i++) if (v & (1 << i)) key_on(i); break;
         case 0x18A: kon_ = (kon_ & 0xFFFFu) | ((uint32_t)v << 16); for (int i = 0; i < 8; i++) if (v & (1 << i)) key_on(16 + i); break;
@@ -136,7 +139,10 @@ void Spu::write(uint32_t off, uint16_t v) {
         case 0x192: pmon_ = (pmon_ & 0xFFFFu) | ((uint32_t)(v & 0xFF) << 16); break;
         case 0x194: non_ = (non_ & 0xFFFF0000u) | v; break;
         case 0x196: non_ = (non_ & 0xFFFFu) | ((uint32_t)(v & 0xFF) << 16); break;
-        case 0x198: eon_ = (eon_ & 0xFFFF0000u) | v; break;
+        case 0x198:
+            if ((uint16_t)eon_ != v) LOG_DEBUG("spu", "reverb voices (0-15) %04X", v);
+            eon_ = (eon_ & 0xFFFF0000u) | v;
+            break;
         case 0x19A: eon_ = (eon_ & 0xFFFFu) | ((uint32_t)(v & 0xFF) << 16); break;
         case 0x19C: case 0x19E: break;   // ENDX is read-only
         case 0x1A2:
@@ -155,6 +161,7 @@ void Spu::write(uint32_t off, uint16_t v) {
             transfer_addr_ = (transfer_addr_ + 2) & 0x7FFFF;
             break;
         case 0x1AA:
+            if ((v ^ spucnt_) & 0x80) LOG_DEBUG("spu", "reverb master %s", (v & 0x80) ? "on" : "off");
             spucnt_ = v;
             if (!(v & 0x40)) irq_flag_ = false;   // acknowledge IRQ9
             break;

@@ -42,7 +42,8 @@ identical through a full round of play.
   docs/TESTING.md)
 * Audio: in-game music/effects and XA match the reference (envelope
   correlation 0.965/0.98; Beetle attenuates its output to 75 %, explaining
-  the level difference) – reverb not compared separately yet
+  the level difference); reverb is implemented but unused by both games
+  (Rainbow Islands sets voice reverb bits, never the master enable/volume)
 * High score name entry — verify
 * Function database: name the remaining state functions, score/extend
   logic, cheat sequences
@@ -70,6 +71,4 @@ identical through a full round of play.
 
 1. Extend `tools/refcompare.py` scenarios: attract demo, ending,
    Rainbow Islands gameplay.
-2. Reverb comparison.
-3. Name more functions in `symbols/*.toml`.
-4. Release packaging.
+2. Name more functions in `symbols/*.toml`.

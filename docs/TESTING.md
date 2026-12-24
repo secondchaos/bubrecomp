@@ -78,6 +78,7 @@ frames) and screenshots are compared.
 | 2 player game | 2P joins with Start in round 1 (`tests/input/two_player.txt`), mirrored inputs | game RAM identical to the reference for 1500 frames (known transients only) | ✔ verified | |
 | Attract demo | | runs | ✔ visually | |
 | Sound effects, music (SPU) | libsnd SEQ/VAB | envelope correlation 0.965 with the reference in round 1 | ✔ verified | Beetle attenuates its output to 75 %, we output the hardware level |
+| SPU reverb | debug log of SPUCNT bit 7 / reverb volume / EON | implemented | ✔ n/a | never enabled: Bubble Bobble does not touch it, Rainbow Islands sets voice bits only (master enable and volume stay 0) |
 | CD-DA track 2 | | implemented | ✔ n/a | track 2 is a 182 s 1 kHz test tone (`1KHZTONE.WAV`); no program issues CdlPlay (Rainbow Islands only reads the TOC) |
 | Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |
 | PAL timing 49.76 Hz | | exact | ✔ | |
