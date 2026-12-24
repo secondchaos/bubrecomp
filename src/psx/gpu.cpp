@@ -44,6 +44,23 @@ void Gpu::on_line_event() {
     m_.scheduler.schedule(EventId::VideoLine, next_line_at_);
 }
 
+// ---------------------------------------------------------------- timing model
+void Gpu::charge(int64_t half_cycles) {
+    const int64_t now2 = m_.cpu.cycles * 2;
+    if (busy_until2_ < now2) busy_until2_ = now2;
+    busy_until2_ += half_cycles;
+}
+
+void Gpu::charge_clut(uint16_t clut, int depth) {
+    if (depth >= 2) return;
+    const uint32_t key = (uint32_t)(clut & 0x7FFF) | ((uint32_t)depth << 16);
+    if (key == clut_cache_key_) return;
+    clut_cache_key_ = key;
+    charge(depth ? 256 : 16);
+}
+
+bool Gpu::busy() const { return busy_until2_ > m_.cpu.cycles * 2; }
+
 // ---------------------------------------------------------------- registers
 uint32_t Gpu::read_status() {
     uint32_t s = texpage_ & 0x7FF;
@@ -61,7 +78,7 @@ uint32_t Gpu::read_status() {
     s |= (uint32_t)interlace << 22;
     s |= (uint32_t)display_disabled_ << 23;
     s |= (uint32_t)irq1_ << 24;
-    const bool ready_cmd = xfer_ != Xfer::ToVram || true;
+    const bool ready_cmd = !busy() && xfer_ == Xfer::None && cmd_len_ == 0;
     const bool ready_send = xfer_ == Xfer::FromVram;
     const bool ready_dma = true;
     s |= (uint32_t)ready_cmd << 26;
@@ -106,6 +123,7 @@ void Gpu::write_gp1(uint32_t v) {
     const uint32_t cmd = (v >> 24) & 0x3F;
     switch (cmd) {
         case 0x00:   // reset
+            if (busy_until2_ > m_.cpu.cycles * 2) busy_until2_ = m_.cpu.cycles * 2;
             cmd_len_ = 0;
             xfer_ = Xfer::None;
             irq1_ = false;
@@ -125,6 +143,7 @@ void Gpu::write_gp1(uint32_t v) {
             set_mask_ = check_mask_ = false;
             break;
         case 0x01:
+            if (busy_until2_ > m_.cpu.cycles * 2) busy_until2_ = m_.cpu.cycles * 2;
             cmd_len_ = 0;
             polyline_ = false;
             if (xfer_ == Xfer::ToVram) xfer_ = Xfer::None;
@@ -330,6 +349,7 @@ void Gpu::vram_copy(const uint32_t* w) {
         }
     }
     pixels_drawn_ += (uint64_t)cw * ch * 2;
+    charge((int64_t)cw * ch * 2);
 }
 
 void Gpu::fill_rect(const uint32_t* w) {
@@ -340,6 +360,7 @@ void Gpu::fill_rect(const uint32_t* w) {
     for (int y = 0; y < fh; y++)
         for (int x = 0; x < fw; x++) vram_[((y0 + y) & 511) * 1024 + ((x0 + x) & 1023)] = px;
     pixels_drawn_ += (uint64_t)fw * fh / 2;
+    charge(46 + (int64_t)fh * ((fw >> 3) + 9));
 }
 
 void Gpu::polyline_word(uint32_t v) {

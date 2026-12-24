@@ -1,5 +1,6 @@
 #include "psx/dma.h"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -193,6 +194,7 @@ void Dma::run(int ch) {
     // The transfer has moved its data; the channel stays busy for the time
     // the bus would have been occupied, then signals completion.
     r.done_at = m_.cpu.cycles + (cost > 0 ? cost : 1);
+    if (to_dev) r.done_at = std::max(r.done_at, port->dma_busy_until());
     reschedule();
 }
 

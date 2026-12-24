@@ -1,0 +1,38 @@
+# Round 1 gameplay, frames relative to the round start: the moment the game
+# seeds its RNG with srand(0xBC6147) (--sync 00009010=00BC6147).
+sync
+60 right
+100 -
+110 square
+116 -
+140 cross
+146 -
+170 left
+210 left square
+216 left
+250 -
+270 cross
+276 -
+310 square
+316 -
+330 right
+370 right cross
+376 right
+410 -
+430 square
+436 -
+460 square
+466 -
+510 left cross
+516 left
+560 -
+610 square
+616 -
+660 right
+700 -
+720 cross square
+726 -
+800 left
+840 -
+860 square
+866 -

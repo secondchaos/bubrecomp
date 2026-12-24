@@ -70,10 +70,12 @@ void Machine::on_vblank() {
                   (unsigned long long)cdrom.stat_int1_, (unsigned long long)cdrom.stat_dropped_,
                   (unsigned long long)cdrom.stat_xa_);
     if (host) {
+        // frame first (the host may advance its notion of time), then the
+        // controller state that the BIOS reads during this vertical blank
+        host->frame(*this);
         PadState p1, p2;
         host->poll_pads(p1, p2);
         bios.set_pads(p1, p2);
-        host->frame(*this);
         if (host->quit_requested()) throw QuitRequest{};
     }
     bios.on_vblank();

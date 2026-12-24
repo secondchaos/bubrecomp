@@ -19,6 +19,15 @@ public:
     std::set<uint64_t> dump_vram;
     uint64_t dump_every = 0;
     uint64_t trace_from = 0;
+    // frame numbers count from the first frame where RAM[sync_addr] == sync_value
+    bool sync_enabled = false;
+    uint32_t sync_addr = 0, sync_value = 0;
+    std::set<uint64_t> dump_ram;
+    std::vector<uint32_t> watch;
+    // test aid: RAM words written once at the sync point
+    std::vector<std::pair<uint32_t, uint32_t>> pokes;
+    std::vector<std::pair<uint32_t, std::vector<uint8_t>>> poke_blobs;
+    uint64_t ram_every = 0;
     std::string out_dir = ".";
     std::string wav_path;
     InputScript script;
@@ -32,7 +41,9 @@ public:
     uint64_t frames() const { return frame_; }
 
 private:
-    uint64_t frame_ = 0;
+    uint64_t frame_ = 0;      // frames since start
+    int64_t t0_ = -1;         // sync frame
+    int64_t rel_frame_ = -1;
     std::vector<int16_t> audio_;
 };
 

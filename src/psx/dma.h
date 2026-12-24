@@ -18,6 +18,10 @@ public:
     // Block (sync mode 1) transfers only move a block when the device asserts
     // its DMA request; a channel waits otherwise and resumes on Dma::kick().
     virtual bool dma_block_ready(bool to_device, uint32_t words) { (void)to_device; (void)words; return true; }
+    // Absolute CPU cycle until which the device is still busy processing
+    // data it received (e.g. the GPU rasterizing); a transfer to the device
+    // does not complete before that.
+    virtual int64_t dma_busy_until() const { return 0; }
     // Estimated CPU cycles the transfer of `count` words occupies the bus.
     virtual int64_t dma_cycles(uint32_t count, bool to_device) { (void)to_device; return count; }
 };

@@ -37,6 +37,25 @@ Cdrom::Cdrom(Machine& m) : m_(m) {}
 
 int64_t Cdrom::sector_cycles() const { return (mode_ & MODE_SPEED) ? kCdSectorCycles2x : kCdSectorCycles1x; }
 
+// Seek time model following Mednafen's measurements (cdc.c CalcSeekTime,
+// GPL-2.0-or-later): proportional to the distance (a full 72 minute seek is
+// ~1 s), +300 ms for long seeks, resume delay from Pause, short-seek
+// penalty. The small random jitter of real drives is left out to keep runs
+// deterministic.
+int64_t Cdrom::seek_cycles(int from, int to) const {
+    int64_t t = 0;
+    if (!motor_on_) {
+        from = 0;
+        t += kCpuClock;
+    }
+    const int64_t dist = std::abs(from - to);
+    t += std::max<int64_t>(20000, dist * kCpuClock / (72 * 60 * 75));
+    if (dist >= 2250) t += kCpuClock * 300 / 1000;
+    else if (drive_ == Drive::Idle && paused_) t += (mode_ & MODE_SPEED) ? 1237952 : 1237952 * 2;
+    else if (dist >= 3 && dist < 12) t += sector_cycles() * 4;
+    return t;
+}
+
 uint8_t Cdrom::stat() const {
     uint8_t s = 0;
     if (motor_on_) s |= STAT_MOTOR;
@@ -237,17 +256,23 @@ void Cdrom::execute_command(uint8_t cmd) {
             const uint8_t s = stat();
             const bool was_idle = drive_ == Drive::Idle;
             stop_drive(false);
+            paused_ = true;
             queue_response(3, {s}, kAckDelay);
             queue_response(2, {stat()}, was_idle ? 7000 : ((mode_ & MODE_SPEED) ? kPauseDelay2x : kPauseDelay1x));
             break;
         }
-        case 0x0A:   // Init
+        case 0x0A: {   // Init: resets the mode and seeks back to the start of the disc
+            const int64_t t = seek_cycles(pos_, 0);
             stop_drive(false);
             mode_ = 0x20;
             motor_on_ = true;
+            muted_ = false;
+            pos_ = 0;
+            paused_ = true;
             queue_response(3, {stat()}, kAckDelayInit);
-            queue_response(2, {stat()}, kInitDelay);
+            queue_response(2, {stat()}, kAckDelayInit + std::max<int64_t>(t, kInitDelay));
             break;
+        }
         case 0x0B: muted_ = true; queue_response(3, {stat()}, kAckDelay); break;
         case 0x0C: muted_ = false; queue_response(3, {stat()}, kAckDelay); break;
         case 0x0D:
@@ -299,12 +324,13 @@ void Cdrom::execute_command(uint8_t cmd) {
         }
         case 0x15: case 0x16: {   // SeekL / SeekP
             queue_response(3, {stat()}, kAckDelay);
-            const int dist = std::abs(seek_target_ - pos_);
+            const int64_t t = seek_cycles(pos_, seek_target_);
             pos_ = seek_target_;
             setloc_pending_ = false;
             drive_ = Drive::Idle;
+            paused_ = true;
             m_.scheduler.cancel(EventId::CdromRead);
-            queue_response(2, {stat()}, kAckDelay + 30000 + (int64_t)dist * 20);
+            queue_response(2, {stat()}, kAckDelay + t);
             break;
         }
         case 0x19:   // Test
@@ -340,11 +366,11 @@ void Cdrom::stop_drive(bool motor_off) {
 void Cdrom::start_read(bool with_seek) {
     int64_t delay = sector_cycles();
     if (with_seek && setloc_pending_) {
-        const int dist = std::abs(seek_target_ - pos_);
+        delay += seek_cycles(pos_, seek_target_);
         pos_ = seek_target_;
         setloc_pending_ = false;
-        delay += 20000 + (int64_t)dist * 20;
     }
+    paused_ = false;
     drive_ = Drive::Reading;
     data_fifo_.clear();
     data_pos_ = 0;

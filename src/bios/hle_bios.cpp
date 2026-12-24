@@ -23,6 +23,9 @@ constexpr uint32_t kExceptionStack = 0x8000F000;
 // Fake ROM addresses stored in the vector tables: 0xBFC10000 + table*0x1000 + fn*4
 constexpr uint32_t kFakeVectorBase = 0x1FC10000;
 constexpr uint32_t kReturnMagic = 0xBFC0FF00;
+// rand() seed: same kernel RAM location and post-boot value as the PAL BIOS
+constexpr uint32_t kRandSeed = 0xA0009010;
+constexpr uint32_t kRandSeedBoot = 0x00002021;
 
 constexpr uint32_t EV_STATUS_FREE = 0x0000, EV_DISABLED = 0x1000, EV_ENABLED = 0x2000, EV_READY = 0x4000;
 constexpr uint32_t EV_MODE_INTR = 0x1000, EV_MODE_NOINTR = 0x2000;
@@ -45,6 +48,7 @@ void HleBios::reset() {
     w32(kPcb, 0x80000000u | kTcb);
     w32(0x110, 0x80000000u | kTcb);
     w32(0x114, 0xC0);
+    w32(kRandSeed, kRandSeedBoot);
     for (auto& e : events_) e = Event{};
     custom_exit_ = 0;
     for (auto& ch : irq_chains_) ch.clear();
@@ -255,11 +259,14 @@ void HleBios::a0(Cpu& c, uint32_t fn) {
             v0 = (uint32_t)r;
             break;
         }
-        case 0x2F:   // rand: the BIOS's linear congruential generator
-            rand_seed_ = rand_seed_ * 0x41C64E6D + 0x3039;
-            v0 = (rand_seed_ >> 16) & 0x7FFF;
+        case 0x2F: {   // rand: the kernel's LCG, seed kept in kernel RAM like the real BIOS
+            const uint32_t seed = ld32(c, kRandSeed) * 0x41C64E6Du + 0x3039u;
+            LOG_DEBUG("bios", "rand() frame %llu ra=%08X", (unsigned long long)m_.vblank_count, c.r[31]);
+            st32(c, kRandSeed, seed);
+            v0 = (seed >> 16) & 0x7FFF;
             break;
-        case 0x30: rand_seed_ = a0r; break;   // srand
+        }
+        case 0x30: st32(c, kRandSeed, a0r); break;   // srand
         case 0x33: v0 = malloc(a0r); break;
         case 0x34: free(a0r); break;
         case 0x37: {   // calloc
@@ -453,53 +460,101 @@ void HleBios::deliver_event(Cpu& c, uint32_t cls, uint32_t spec) {
 }
 
 // ---------------------------------------------------------------- heap
+// Behaviour-exact reimplementation of the kernel's memory allocator (A0:33
+// malloc, A0:34 free, A0:39 InitHeap): a first-fit list with a roving
+// pointer, a free bit in each block header, splitting, coalescing during the
+// scan and an "sbrk" extension. Its variables live at the same kernel RAM
+// addresses as in the PAL BIOS, so heap layouts match the original machine.
+namespace {
+constexpr uint32_t kHeapBrk = 0xA0009000, kHeapSize = 0xA0009004, kHeapEnd = 0xA0009008, kHeapInit = 0xA000900C;
+constexpr uint32_t kHeapList = 0xA000B060, kHeapRover = 0xA000B064;
+constexpr uint32_t kHeapEndMarker = 0xFFFFFFFEu;
+}  // namespace
+
 void HleBios::init_heap(uint32_t addr, uint32_t size) {
-    heap_start_ = (addr + 3) & ~3u;
-    heap_end_ = (addr + size) & ~3u;
     Cpu& c = m_.cpu;
-    // single free block: header word = size | 1 (free)
-    st32(c, heap_start_, (heap_end_ - heap_start_ - 4) | 1u);
+    st32(c, kHeapBrk, addr);
+    st32(c, kHeapEnd, addr + (size & ~3u) + 4);
+    st32(c, addr, 0);
+    st32(c, kHeapSize, size);
+    st32(c, kHeapInit, 0);
+}
+
+// Extends the heap by max(heap size, n) bytes (or min if that does not fit);
+// returns 0 on success, -1 if the heap is exhausted.
+int32_t HleBios::heap_sbrk(uint32_t n) {
+    Cpu& c = m_.cpu;
+    const uint32_t brk = ld32(c, kHeapBrk), end = ld32(c, kHeapEnd);
+    uint32_t grow;
+    if (n == 0) {
+        if (!(brk < end)) return -1;
+        grow = 0;
+    } else {
+        const uint32_t hs = ld32(c, kHeapSize);
+        const uint32_t big = hs < n ? n : hs, small = hs < n ? hs : n;
+        const uint32_t avail = (uint32_t)(((int32_t)(end - brk) >> 2) << 2) - 4;
+        if (big <= avail) grow = big;
+        else if (small <= avail) grow = small;
+        else return -1;
+    }
+    st32(c, brk + (grow & ~3u), kHeapEndMarker);   // new end marker
+    st32(c, brk - 4, grow | 1);                       // old end marker becomes a free block
+    st32(c, kHeapBrk, brk + ((grow + 4) & ~3u));
+    return 0;
 }
 
 uint32_t HleBios::malloc(uint32_t size) {
     Cpu& c = m_.cpu;
-    if (!heap_start_) return 0;
-    size = (size + 3) & ~3u;
-    uint32_t p = heap_start_;
-    while (p + 4 <= heap_end_) {
-        const uint32_t h = ld32(c, p);
-        uint32_t bsize = h & ~3u;
-        if (bsize == 0 && !(h & 1)) break;
-        if (h & 1) {
-            // merge following free blocks
-            uint32_t q = p + 4 + bsize;
-            while (q + 4 <= heap_end_) {
-                const uint32_t hq = ld32(c, q);
-                if (!(hq & 1)) break;
-                bsize += 4 + (hq & ~3u);
-                q = p + 4 + bsize;
-            }
-            if (bsize >= size) {
-                if (bsize >= size + 8) {
-                    st32(c, p + 4 + size, (bsize - size - 4) | 1u);
-                    bsize = size;
-                }
-                st32(c, p, bsize);
-                return p + 4;
-            }
-            st32(c, p, bsize | 1u);
-        }
-        p += 4 + bsize;
+    const uint32_t want = (size + 3) & ~3u;
+    int retries = 2;
+    if (ld32(c, kHeapInit) == 0) {
+        const uint32_t start = ld32(c, kHeapBrk);
+        if (!(start < ld32(c, kHeapEnd))) return 0;
+        st32(c, start, kHeapEndMarker);
+        st32(c, kHeapRover, start);
+        st32(c, kHeapBrk, start + 4);
+        if (heap_sbrk(want) != 0) return 0;
+        st32(c, kHeapList, ld32(c, kHeapRover));
+        st32(c, kHeapInit, 1);
     }
-    LOG_WARN("bios", "malloc(%u) failed", size);
+    for (int guard = 0; guard < 1000000; guard++) {
+        const uint32_t rover = ld32(c, kHeapRover);
+        const uint32_t hdr = ld32(c, rover);
+        if (hdr & 1) {   // free block
+            if ((want | 1) == hdr) {
+                st32(c, rover, hdr & ~1u);
+                return rover + 4;
+            }
+            if ((want | 1) < hdr) {   // split
+                st32(c, rover + want + 4, hdr - want - 4);
+                st32(c, rover, want);
+                return rover + 4;
+            }
+            // too small: merge with a following free block or move on
+            const uint32_t next_addr = rover + (hdr & ~3u) + 4;
+            const uint32_t next = ld32(c, next_addr);
+            if (next == kHeapEndMarker) {
+                if (--retries > 0) st32(c, kHeapRover, ld32(c, kHeapList));
+                else if (heap_sbrk(want) != 0) return 0;
+            } else if (next & 1) {
+                st32(c, rover, hdr + (next & ~1u) + 4);
+            } else {
+                st32(c, kHeapRover, next_addr);
+            }
+        } else if (hdr == kHeapEndMarker) {
+            if (--retries > 0) st32(c, kHeapRover, ld32(c, kHeapList));
+            else if (heap_sbrk(want) != 0) return 0xFFFFFFFFu;   // as the BIOS does
+        } else {
+            st32(c, kHeapRover, rover + (hdr & ~3u) + 4);
+        }
+    }
+    LOG_WARN("bios", "malloc(%u): heap corrupted", size);
     return 0;
 }
 
 void HleBios::free(uint32_t addr) {
-    if (!addr) return;
     Cpu& c = m_.cpu;
-    const uint32_t h = ld32(c, addr - 4);
-    st32(c, addr - 4, (h & ~3u) | 1u);
+    st32(c, addr - 4, ld32(c, addr - 4) | 1u);
 }
 
 // ---------------------------------------------------------------- Exec

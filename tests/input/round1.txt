@@ -1,0 +1,39 @@
+# Bubble Bobble: start a 1P game from the title screen and play round 1.
+# Frames after "sync" count from BUBBLE.EXE's 64th vertical blank (its VSync counter)
+# (--sync 8005CF8C=40).
+sync
+191 start
+201 -
+291 cross
+301 -
+391 cross
+401 -
+491 start
+501 -
+901 right
+941 -
+951 square
+957 -
+981 cross
+987 -
+1011 left
+1051 left square
+1057 left
+1091 -
+1111 cross
+1117 -
+1151 square
+1157 -
+1171 right
+1211 right cross
+1217 right
+1251 -
+1271 square
+1277 -
+1301 square
+1307 -
+1351 left cross
+1357 left
+1401 -
+1451 square
+1457 -

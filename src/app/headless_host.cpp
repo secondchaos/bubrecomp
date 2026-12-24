@@ -1,5 +1,6 @@
 #include "app/headless_host.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "core/log.h"
@@ -37,11 +38,43 @@ bool write_bmp(const std::string& path, int w, int h, const uint32_t* px) {
 
 void HeadlessHost::frame(psx::Machine& m) {
     if (trace_from && frame_ == trace_from) psx::reset_block_trace();
-    if (dump_frames.count(frame_) || (dump_every && frame_ % dump_every == 0)) {
+    if (t0_ < 0) {
+        uint32_t w;
+        std::memcpy(&w, m.ram.data() + (sync_addr & 0x1FFFFF), 4);
+        if (!sync_enabled || w == sync_value) {
+            t0_ = (int64_t)frame_;
+            if (sync_enabled) LOG_INFO("host", "sync at frame %llu", (unsigned long long)frame_);
+            for (auto [a, v] : pokes) std::memcpy(m.ram.data() + (a & 0x1FFFFC), &v, 4);
+            for (const auto& [a, blob] : poke_blobs)
+                std::memcpy(m.ram.data() + (a & 0x1FFFFF), blob.data(), std::min<size_t>(blob.size(), 0x200000 - (a & 0x1FFFFF)));
+        }
+    }
+    const int64_t rf = t0_ < 0 ? -1 : (int64_t)frame_ - t0_;
+    rel_frame_ = rf;
+    if (rf >= 0 && !watch.empty()) {
+        std::string line = "W " + std::to_string(rf);
+        for (uint32_t a : watch) {
+            uint32_t w;
+            std::memcpy(&w, m.ram.data() + (a & 0x1FFFFC), 4);
+            char b[12];
+            std::snprintf(b, sizeof b, " %08X", w);
+            line += b;
+        }
+        std::printf("%s\n", line.c_str());
+    }
+    if (rf >= 0 && (dump_ram.count((uint64_t)rf) || (ram_every && rf % (int64_t)ram_every == 0))) {
+        char name[64];
+        std::snprintf(name, sizeof name, "/ram_%06lld.bin", (long long)rf);
+        if (FILE* f = std::fopen((out_dir + name).c_str(), "wb")) {
+            std::fwrite(m.ram.data(), 1, 0x200000, f);
+            std::fclose(f);
+        }
+    }
+    if (rf >= 0 && (dump_frames.count((uint64_t)rf) || (dump_every && rf % (int64_t)dump_every == 0))) {
         psx::DisplayFrame df;
         m.gpu.capture_display(df);
         char name[64];
-        std::snprintf(name, sizeof name, "/f%06llu.bmp", (unsigned long long)frame_);
+        std::snprintf(name, sizeof name, "/f%06lld.bmp", (long long)rf);
         if (df.width > 0 && df.height > 0) write_bmp(out_dir + name, df.width, df.height, df.pixels.data());
     }
     if (dump_vram.count(frame_)) {
@@ -63,7 +96,7 @@ void HeadlessHost::audio(const int16_t* frames, size_t count) {
     audio_.insert(audio_.end(), frames, frames + count * 2);
 }
 
-void HeadlessHost::poll_pads(psx::PadState& p1, psx::PadState& p2) { script.state_at(frame_, p1, p2); }
+void HeadlessHost::poll_pads(psx::PadState& p1, psx::PadState& p2) { script.state_at(frame_, rel_frame_, p1, p2); }
 
 void HeadlessHost::finish() {
     if (wav_path.empty()) return;

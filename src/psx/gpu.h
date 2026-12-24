@@ -44,6 +44,7 @@ public:
     // DmaPort
     void dma_to_device(const uint32_t* words, uint32_t count) override;
     void dma_from_device(uint32_t* words, uint32_t count) override;
+    int64_t dma_busy_until() const override { return (busy_until2_ + 1) / 2; }
 
     void on_line_event();
 
@@ -126,6 +127,14 @@ private:
 
     Vertex poly_prev_{};
     uint64_t pixels_drawn_ = 0;
+
+    // Rendering time model (see docs/TIMING.md): the GPU is busy until
+    // busy_until2_ (in half CPU cycles); costs follow Mednafen's model.
+    int64_t busy_until2_ = 0;
+    uint32_t clut_cache_key_ = 0xFFFFFFFFu;
+    void charge(int64_t half_cycles);
+    void charge_clut(uint16_t clut, int depth);
+    bool busy() const;
 };
 
 }  // namespace psx

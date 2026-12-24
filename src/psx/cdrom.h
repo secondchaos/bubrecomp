@@ -63,6 +63,7 @@ private:
     void push_cd_audio(int16_t l, int16_t r);
 
     int64_t sector_cycles() const;
+    int64_t seek_cycles(int from, int to) const;
 
     Machine& m_;
     Disc* disc_ = nullptr;
@@ -81,6 +82,7 @@ private:
     bool muted_ = false;
     bool adpcm_muted_ = false;
     bool motor_on_ = true;
+    bool paused_ = false;   // drive paused (resuming costs extra time)
     bool shell_open_ = false;
     int seek_target_ = 0;              // LBA from Setloc
     bool setloc_pending_ = false;

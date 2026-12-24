@@ -221,11 +221,16 @@ class RefHost:
             w.writeframes(bytes(self.audio))
 
 
-def parse_script(text: str) -> list[tuple[int, int, list[int]]]:
+def parse_script(text: str):
+    """Returns [(frame, relative, masks)]; lines after "sync" are relative."""
     ev = []
+    relative = False
     for line in text.splitlines():
         line = line.split("#")[0].strip()
         if not line:
+            continue
+        if line == "sync":
+            relative = True
             continue
         parts = line.split()
         f = int(parts[0])
@@ -237,8 +242,7 @@ def parse_script(text: str) -> list[tuple[int, int, list[int]]]:
             if b.startswith("p2:"):
                 port, b = 1, b[3:]
             masks[port] |= 1 << PSX[b]
-        ev.append((f, masks))
-    ev.sort(key=lambda e: e[0])
+        ev.append((f, relative, masks))
     return ev
 
 
@@ -256,6 +260,10 @@ def main():
     ap.add_argument("--wav", action="store_true")
     ap.add_argument("--load-state")
     ap.add_argument("--save-state-at", type=int, default=-1)
+    ap.add_argument("--sync", help="ADDR=VALUE: frame numbers of --script/--shots/--ram-at count from the "
+                                   "first frame where the 32-bit RAM word at ADDR equals VALUE")
+    ap.add_argument("--ram-every", type=int, default=0)
+    ap.add_argument("--watch", default="", help="comma separated RAM addresses printed every frame after sync")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -269,17 +277,36 @@ def main():
     shots = {int(x) for x in args.shots.split(",") if x}
     rams = {int(x) for x in args.ram_at.split(",") if x}
     ei = 0
+    sync_addr = sync_val = None
+    if args.sync:
+        a_, v_ = args.sync.split("=")
+        sync_addr, sync_val = int(a_, 16) & 0x1FFFFF, int(v_, 16)
+    t0 = None if sync_addr is not None else 0
+    watch = [int(x, 16) for x in args.watch.split(",") if x]
+    # Mirrors the native headless host: after each emulated frame (vblank),
+    # evaluate the sync condition, take snapshots, then set the pad state that
+    # the BIOS will read during the following vertical blank.
     for f in range(args.frames):
-        while ei < len(events) and events[ei][0] <= f:
-            h.buttons = list(events[ei][1])
-            ei += 1
         h.run()
-        if f in shots or (args.shot_every and f % args.shot_every == 0):
-            h.screenshot(str(out / f"f{f:06d}.png"))
-        if f in rams:
-            (out / f"ram_{f:06d}.bin").write_bytes(h.ram())
+        if t0 is None and struct.unpack_from("<I", h.ram(), sync_addr)[0] == sync_val:
+            t0 = f
+            print(f"sync at frame {f}")
+        rf = f - t0 if t0 is not None else -1
+        if rf >= 0 and watch:
+            r = h.ram()
+            print("W %d %s" % (rf, " ".join("%08X" % struct.unpack_from("<I", r, a_ & 0x1FFFFC)[0] for a_ in watch)))
+        if rf >= 0 and (rf in shots or (args.shot_every and rf % args.shot_every == 0)):
+            h.screenshot(str(out / f"f{rf:06d}.png"))
+        if rf >= 0 and (rf in rams or (args.ram_every and rf % args.ram_every == 0)):
+            (out / f"ram_{rf:06d}.bin").write_bytes(h.ram())
         if f == args.save_state_at:
             (out / f"state_{f:06d}.bin").write_bytes(h.save_state())
+        while ei < len(events):
+            ef, rel, masks = events[ei]
+            if (rel and (rf < 0 or ef > rf)) or (not rel and ef > f):
+                break
+            h.buttons = list(masks)
+            ei += 1
     h.screenshot(str(out / f"f{args.frames:06d}_last.png"))
     if args.wav:
         h.write_wav(str(out / "audio.wav"))

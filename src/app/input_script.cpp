@@ -32,12 +32,18 @@ bool InputScript::load(const std::string& path, std::string* error) {
         return false;
     }
     std::string line;
+    bool relative = false;
     while (std::getline(in, line)) {
         if (auto h = line.find('#'); h != std::string::npos) line.resize(h);
         std::istringstream ss(line);
-        uint64_t f;
-        if (!(ss >> f)) continue;
-        Event e{f, {0, 0}};
+        std::string first;
+        if (!(ss >> first)) continue;
+        if (first == "sync") {
+            relative = true;
+            continue;
+        }
+        uint64_t f = std::stoull(first);
+        Event e{f, relative, {0, 0}};
         std::string b;
         while (ss >> b) {
             if (b == "-") continue;
@@ -50,14 +56,13 @@ bool InputScript::load(const std::string& path, std::string* error) {
         }
         events_.push_back(e);
     }
-    std::stable_sort(events_.begin(), events_.end(), [](const Event& a, const Event& b) { return a.frame < b.frame; });
     return true;
 }
 
-void InputScript::state_at(uint64_t frame, psx::PadState& p1, psx::PadState& p2) const {
+void InputScript::state_at(uint64_t frame, int64_t rel, psx::PadState& p1, psx::PadState& p2) const {
     uint16_t b[2] = {0, 0};
     for (const auto& e : events_) {
-        if (e.frame > frame) break;
+        if (e.relative ? (rel < 0 || (int64_t)e.frame > rel) : e.frame > frame) break;
         b[0] = e.buttons[0];
         b[1] = e.buttons[1];
     }

@@ -92,8 +92,15 @@ void Gpu::draw_polygon(const uint32_t* w, uint32_t c) {
     }
     if (tex) texpage_ = (texpage_ & ~0x1FFu) | (tpage & 0x1FF);
     else tpage = (uint16_t)texpage_;
+    // setup time (Mednafen's approximate model, half CPU cycles)
+    const int64_t extra = (gouraud && tex) ? 150 * 3 : gouraud ? 96 * 3 : tex ? 60 * 3 : 0;
+    if (tex) charge_clut(clut, (tpage >> 7) & 3);
+    charge(64 + 18 + extra);
     raster_triangle(&v[0], &v[1], &v[2], tex, gouraud, semi, raw, clut, tpage);
-    if (quad) raster_triangle(&v[1], &v[2], &v[3], tex, gouraud, semi, raw, clut, tpage);
+    if (quad) {
+        charge(28 + 18 + extra);
+        raster_triangle(&v[1], &v[2], &v[3], tex, gouraud, semi, raw, clut, tpage);
+    }
 }
 
 void Gpu::raster_triangle(const Vertex* a, const Vertex* b, const Vertex* c, bool textured, bool shaded,
@@ -140,11 +147,15 @@ void Gpu::raster_triangle(const Vertex* a, const Vertex* b, const Vertex* c, boo
     const Edge e0 = make_edge(b, c), e1 = make_edge(c, a), e2 = make_edge(a, b);
 
     uint64_t drawn = 0;
+    int64_t span_cost = 0;
+    const int row_factor2 = (shaded || textured) ? 4 : ((semi || check_mask_) ? 3 : 2);   // x2 for w*1.5
     for (int y = miny; y <= maxy; y++) {
         int64_t w0 = e0.eval(minx, y), w1 = e1.eval(minx, y), w2 = e2.eval(minx, y);
+        int row = 0;
         for (int x = minx; x <= maxx; x++, w0 += e0.a, w1 += e1.a, w2 += e2.a) {
             if (w0 < 0 || w1 < 0 || w2 < 0) continue;
             if ((w0 == 0 && !e0.tl) || (w1 == 0 && !e1.tl) || (w2 == 0 && !e2.tl)) continue;
+            row++;
             int r = a->r, g = a->g, bl = a->b;
             if (shaded) {
                 r = (int)((w0 * a->r + w1 * b->r + w2 * c->r + area / 2) / area);
@@ -182,8 +193,10 @@ void Gpu::raster_triangle(const Vertex* a, const Vertex* b, const Vertex* c, boo
             plot(x, y, out, semi_px, semi_mode);
             drawn++;
         }
+        span_cost += (int64_t)row * row_factor2 / 2;
     }
     pixels_drawn_ += drawn * (textured ? 2 : 1);
+    charge(span_cost);
 }
 
 // ---------------------------------------------------------------- rectangles
@@ -220,6 +233,13 @@ void Gpu::draw_rect(const uint32_t* w, uint32_t c) {
     const uint16_t flat = to15(r, g, b);
     const int xs = std::max(x0, clip_x1_), xe = std::min(x0 + rw - 1, clip_x2_);
     const int ys = std::max(y0, clip_y1_), ye = std::min(y0 + rh - 1, clip_y2_);
+    if (tex) charge_clut(clut, depth);
+    charge(16);
+    if (ye >= ys && xe >= xs) {
+        int64_t row = xe - xs + 1;
+        if (semi || check_mask_) row += (((xe + 1 + 1) & ~1) - (xs & ~1)) >> 1;
+        charge(row * (ye - ys + 1));
+    }
     uint64_t drawn = 0;
     for (int y = ys; y <= ye; y++) {
         const int dy = y - y0;
@@ -282,6 +302,7 @@ void Gpu::raster_line(const Vertex& a0, const Vertex& b0, bool shaded, bool semi
         y += sy;
     }
     pixels_drawn_ += (uint64_t)steps + 1;
+    charge(16 + (int64_t)(steps + 1) * 2);
 }
 
 }  // namespace psx

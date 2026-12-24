@@ -93,6 +93,7 @@ private:
     // heap
     void init_heap(uint32_t addr, uint32_t size);
     uint32_t malloc(uint32_t size);
+    int32_t heap_sbrk(uint32_t n);
     void free(uint32_t addr);
 
     // misc helpers
@@ -111,7 +112,6 @@ private:
     std::array<bool, 4> clear_rcnt_{true, true, true, true};
     bool in_exception_ = false;
 
-    uint32_t heap_start_ = 0, heap_end_ = 0;
 
     // pads
     PadState pads_[2];
@@ -119,7 +119,6 @@ private:
     bool pad_started_ = false;
     uint32_t outdated_pad_dest_ = 0;
 
-    uint32_t rand_seed_ = 0x24040001;   // A0:2F/30 state
     uint64_t exec_count_ = 0;
     std::string last_exec_;
     std::set<uint32_t> warned_;

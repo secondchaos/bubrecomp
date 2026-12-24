@@ -82,6 +82,42 @@ int main(int argc, char** argv) {
             }
         } else if (a == "--dump-every") host.dump_every = std::stoull(next());
         else if (a == "--trace-from") host.trace_from = std::stoull(next());
+        else if (a == "--sync") {
+            const std::string v = next();
+            const auto eq = v.find('=');
+            host.sync_enabled = true;
+            host.sync_addr = (uint32_t)std::stoul(v.substr(0, eq), nullptr, 16);
+            host.sync_value = (uint32_t)std::stoul(v.substr(eq + 1), nullptr, 16);
+        } else if (a == "--ram-every") host.ram_every = std::stoull(next());
+        else if (a == "--poke") {
+            const std::string v = next();
+            const auto eq = v.find('=');
+            host.pokes.emplace_back((uint32_t)std::stoul(v.substr(0, eq), nullptr, 16),
+                                    (uint32_t)std::stoul(v.substr(eq + 1), nullptr, 16));
+        } else if (a == "--poke-blob") {
+            const std::string v = next();
+            const auto eq = v.find('=');
+            std::ifstream f(v.substr(eq + 1), std::ios::binary);
+            std::vector<uint8_t> blob((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+            host.poke_blobs.emplace_back((uint32_t)std::stoul(v.substr(0, eq), nullptr, 16), std::move(blob));
+        } else if (a == "--watch") {
+            std::string l = next();
+            size_t p = 0;
+            while (p < l.size()) {
+                size_t q = l.find(',', p);
+                host.watch.push_back((uint32_t)std::stoul(l.substr(p, q - p), nullptr, 16));
+                p = q == std::string::npos ? l.size() : q + 1;
+            }
+        }
+        else if (a == "--dump-ram") {
+            std::string l = next();
+            size_t p = 0;
+            while (p < l.size()) {
+                size_t q = l.find(',', p);
+                host.dump_ram.insert(std::stoull(l.substr(p, q - p)));
+                p = q == std::string::npos ? l.size() : q + 1;
+            }
+        }
         else if (a == "--out") host.out_dir = next();
         else if (a == "--wav") host.wav_path = next();
         else if (a == "--input") {
