@@ -147,3 +147,16 @@ game over `name_entry` (0x800232A0) inserts the player's score if it
 reaches an entry, shows "ENTER 1UP/2UP INITIALS !" and lets the player pick
 three letters with Left/Right, each confirmed with Cross. No memory card is
 used, so the table resets at power-on.
+
+## Ending
+
+The round state function (`round_state`, 0x8001C6D4) runs the round until
+the enemy counter (0x80055FEA) is 0 and a 500-frame delay has passed. If
+the game flag word 0x801767E4 then has bit 0x1000 (boss defeated) set,
+`ending` (0x80025470) clears the objects and plays the closing scene; with
+both players in the game it continues with the true ending
+(0x80025BF4: "1000000PTS!!", "HAPPY END!!", "... IT'S LOVE AND FRIENDSHIP
+!"), otherwise with "CONGRATULATIONS – BUT THIS IS NOT A TRUE ENDING!" and
+"YOU ZAPPED TO ....." (0x800257AC) back to an earlier round. The tests reach
+both endings by setting these two variables 400 frames into round 100
+(`--poke "801767E4|=00001000@400" --poke "80055FE8=00000000@400"`).

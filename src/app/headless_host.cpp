@@ -51,6 +51,15 @@ void HeadlessHost::frame(psx::Machine& m) {
     }
     const int64_t rf = t0_ < 0 ? -1 : (int64_t)frame_ - t0_;
     rel_frame_ = rf;
+    for (const TimedPoke& p : timed_pokes)
+        if (rf == p.frame) {
+            uint32_t w = p.value;
+            if (p.or_bits) {
+                std::memcpy(&w, m.ram.data() + (p.addr & 0x1FFFFC), 4);
+                w |= p.value;
+            }
+            std::memcpy(m.ram.data() + (p.addr & 0x1FFFFC), &w, 4);
+        }
     script.update(frame_, m.ram.data(), rf);
     if (rf >= 0 && !watch.empty()) {
         std::string line = "W " + std::to_string(rf);

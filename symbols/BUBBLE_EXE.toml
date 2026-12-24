@@ -36,6 +36,10 @@
 0x80027BE4 = { name = "airflow_setup", note = "bubble current map of a round (debug: Display Airflows)" }
 0x80021744 = { name = "hud_update_lives" }
 0x8002F8C8 = { name = "player_lose_life" }
+0x8001C6D4 = { name = "round_state", note = "state function of a round: runs until all enemies are gone, then round clear / ending" }
+0x80025470 = { name = "ending", note = "after the boss: clears objects, closing scene, then true or normal ending" }
+0x80025BF4 = { name = "ending_true", note = "both players: HAPPY END, 'LOVE AND FRIENDSHIP'" }
+0x800257AC = { name = "ending_normal", note = "one player: 'NOT A TRUE ENDING', zaps back to an earlier round" }
 0x800232A0 = { name = "name_entry", note = "best-5 insertion and 'ENTER 1UP INITIALS !' (Left/Right letter, Cross confirm)" }
 0x8001EA08 = { name = "title_code_match", note = "advances a button-sequence matcher (ORIGINAL GAME / POWER UP / DEBUG codes) on the newly pressed button" }
 0x8002D460 = { name = "debug_menu", note = "original 'Debug Menu' (R2 in a round when debug is enabled; 0x800568BC = enabled flag)" }
@@ -72,6 +76,8 @@
 0x80055F4C = { name = "code_power_up" }
 0x80055F5C = { name = "code_debug" }
 0x800568BC = { name = "g_debug_enabled", size = 1 }
+0x801767E4 = { name = "g_game_flags", note = "bit 0x1000: boss defeated (ending after the round)" }
+0x80055FEA = { name = "g_enemies_left", size = 2 }
 0x80055FA4 = { name = "g_best5", size = 60, note = "5 x {u32 score, u8 round+1, u8 flag, char name[3], pad}" }
 0x80178F1C = { name = "g_lz_in", note = "decompressor input pointer" }
 0x8017B1D4 = { name = "g_lz_out", note = "decompressor output pointer" }

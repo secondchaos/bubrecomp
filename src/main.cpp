@@ -27,6 +27,13 @@ void usage() {
         "  --out DIR          headless: output directory\n"
         "  --wav FILE         headless: record audio\n"
         "  --input FILE       headless: input script\n"
+        "  --sync ADDR=VAL    headless: frame numbers count from the first frame where the\n"
+        "                     RAM word at ADDR equals VAL (hex)\n"
+        "  --watch LIST       headless: print RAM words (hex addresses) every frame after the sync\n"
+        "  --poke ADDR=VAL    headless: write RAM at the sync point; ADDR=VAL@N or ADDR|=BITS@N\n"
+        "                     write / set bits N frames after it\n"
+        "  --poke-blob ADDR=FILE  headless: copy a file into RAM at the sync point\n"
+        "  --dump-ram LIST    headless: save RAM at these frames; --ram-every N\n"
         "  --trace-bios       log BIOS calls\n"
         "  --expect-program P headless: exit 1 unless program P is running at the end\n"
         "                     and no code needed the interpreter\n"
@@ -95,11 +102,15 @@ int main(int argc, char** argv) {
             host.sync_addr = (uint32_t)std::stoul(v.substr(0, eq), nullptr, 16);
             host.sync_value = (uint32_t)std::stoul(v.substr(eq + 1), nullptr, 16);
         } else if (a == "--ram-every") host.ram_every = std::stoull(next());
-        else if (a == "--poke") {
+        else if (a == "--poke") {   // ADDR=VALUE (at the sync point), ADDR=VALUE@N or ADDR|=BITS@N
             const std::string v = next();
             const auto eq = v.find('=');
-            host.pokes.emplace_back((uint32_t)std::stoul(v.substr(0, eq), nullptr, 16),
-                                    (uint32_t)std::stoul(v.substr(eq + 1), nullptr, 16));
+            const auto at = v.find('@');
+            const bool or_bits = eq > 0 && v[eq - 1] == '|';
+            const uint32_t addr = (uint32_t)std::stoul(v.substr(0, or_bits ? eq - 1 : eq), nullptr, 16);
+            const uint32_t val = (uint32_t)std::stoul(v.substr(eq + 1, at == std::string::npos ? std::string::npos : at - eq - 1), nullptr, 16);
+            if (at == std::string::npos && !or_bits) host.pokes.emplace_back(addr, val);
+            else host.timed_pokes.push_back({at == std::string::npos ? 0 : std::stoll(v.substr(at + 1)), addr, val, or_bits});
         } else if (a == "--poke-blob") {
             const std::string v = next();
             const auto eq = v.find('=');

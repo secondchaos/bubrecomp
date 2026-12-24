@@ -191,6 +191,12 @@ class RefHost:
         n = self.lib.retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM)
         return C.string_at(p, n)
 
+    def poke32(self, addr: int, value: int, or_bits: bool = False) -> None:
+        p = self.lib.retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM)
+        a = C.cast(p, C.c_void_p).value + (addr & 0x1FFFFC)
+        cur = C.c_uint32.from_address(a)
+        cur.value = (cur.value | value) if or_bits else value
+
     def save_state(self) -> bytes:
         n = self.lib.retro_serialize_size()
         buf = C.create_string_buffer(n)
@@ -291,6 +297,8 @@ def main():
     ap.add_argument("--sync", help="ADDR=VALUE: frame numbers of --script/--shots/--ram-at count from the "
                                    "first frame where the 32-bit RAM word at ADDR equals VALUE")
     ap.add_argument("--ram-every", type=int, default=0)
+    ap.add_argument("--poke", action="append", default=[],
+                    help="ADDR=VAL (at the sync point), ADDR=VAL@N or ADDR|=BITS@N (N frames after it); like the native host")
     ap.add_argument("--watch", default="", help="comma separated RAM addresses printed every frame after sync")
     args = ap.parse_args()
 
@@ -310,6 +318,12 @@ def main():
         sync_addr, sync_val = int(a_, 16) & 0x1FFFFF, int(v_, 16)
     t0 = None if sync_addr is not None else 0
     watch = [int(x, 16) for x in args.watch.split(",") if x]
+    pokes = []
+    for spec in args.poke:
+        lhs, rhs = spec.split("=", 1)
+        or_bits = lhs.endswith("|")
+        val, _, at = rhs.partition("@")
+        pokes.append((int(at) if at else 0, int(lhs.rstrip("|"), 16), int(val, 16), or_bits))
     # Mirrors the native headless host: after each emulated frame (vblank),
     # evaluate the sync condition, take snapshots, then set the pad state that
     # the BIOS will read during the following vertical blank.
@@ -319,6 +333,9 @@ def main():
             t0 = f
             print(f"sync at frame {f}")
         rf = f - t0 if t0 is not None else -1
+        for (at, a_, v_, ob) in pokes:
+            if rf == at:
+                h.poke32(a_, v_, ob)
         if rf >= 0 and watch:
             r = h.ram()
             print("W %d %s" % (rf, " ".join("%08X" % struct.unpack_from("<I", r, a_ & 0x1FFFFC)[0] for a_ in watch)))

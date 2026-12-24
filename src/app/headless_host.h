@@ -26,6 +26,13 @@ public:
     std::vector<uint32_t> watch;
     // test aid: RAM words written once at the sync point
     std::vector<std::pair<uint32_t, uint32_t>> pokes;
+    // {frame after the sync, address, value, or-mask instead of store}
+    struct TimedPoke {
+        int64_t frame;
+        uint32_t addr, value;
+        bool or_bits;
+    };
+    std::vector<TimedPoke> timed_pokes;
     std::vector<std::pair<uint32_t, std::vector<uint8_t>>> poke_blobs;
     uint64_t ram_every = 0;
     std::string out_dir = ".";
