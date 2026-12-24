@@ -12,15 +12,24 @@ namespace psx {
 class Machine;
 
 // Snapshot of what the video DAC outputs for one frame.
+//
+// `pixels` holds the display area (width x height). The picture is placed on
+// a fixed "TV canvas" (canvas_w x canvas_h, same horizontal pixel size as the
+// display area) at canvas_x/canvas_y as programmed by GP1(06h)/GP1(07h); the
+// canvas covers 2560 GPU clocks x 288 (PAL) or 240 (NTSC) lines and is shown
+// with a 4:3 aspect ratio.
 struct DisplayFrame {
     int width = 0, height = 0;           // visible pixels of the display area
     bool rgb24 = false;
     bool enabled = false;
     bool interlaced = false;
     bool pal = true;
-    // horizontal/vertical position of the picture on the TV canvas
+    int canvas_w = 0, canvas_h = 0;
     int canvas_x = 0, canvas_y = 0;
     std::vector<uint32_t> pixels;        // XRGB8888, width*height
+
+    // Renders the full TV canvas (black borders) into `out`.
+    void compose_canvas(std::vector<uint32_t>& out) const;
 };
 
 class Gpu : public DmaPort {

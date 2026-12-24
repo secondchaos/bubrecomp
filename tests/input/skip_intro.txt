@@ -1,0 +1,5 @@
+# press Start a few times during the intro FMV, then idle on the menu
+3000 start
+3010 -
+3200 start
+3210 -

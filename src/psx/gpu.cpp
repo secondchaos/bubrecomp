@@ -139,15 +139,18 @@ void Gpu::write_gp1(uint32_t v) {
         case 0x06:
             hrange_x1_ = v & 0xFFF;
             hrange_x2_ = (v >> 12) & 0xFFF;
+            LOG_DEBUG("gpu", "horizontal range %X..%X", hrange_x1_, hrange_x2_);
             break;
         case 0x07:
             vrange_y1_ = v & 0x3FF;
             vrange_y2_ = (v >> 10) & 0x3FF;
+            LOG_DEBUG("gpu", "vertical range %d..%d", vrange_y1_, vrange_y2_);
             break;
         case 0x08: {
             const bool was_pal = pal_;
             disp_mode_ = v & 0xFF;
             pal_ = (v >> 3) & 1;
+            LOG_DEBUG("gpu", "display mode %02X", disp_mode_);
             if (was_pal != pal_) LOG_INFO("gpu", "video mode %s", pal_ ? "PAL" : "NTSC");
             static const int divs[4] = {10, 8, 5, 4};
             m_.timers.set_dotclock_divider((disp_mode_ & 0x40) ? 7 : divs[disp_mode_ & 3]);
@@ -370,6 +373,19 @@ void Gpu::dma_from_device(uint32_t* words, uint32_t count) {
 }
 
 // ---------------------------------------------------------------- display
+void DisplayFrame::compose_canvas(std::vector<uint32_t>& out) const {
+    out.assign((size_t)canvas_w * canvas_h, 0xFF000000u);
+    for (int y = 0; y < height; y++) {
+        const int cy = canvas_y + y;
+        if (cy < 0 || cy >= canvas_h) continue;
+        for (int x = 0; x < width; x++) {
+            const int cx = canvas_x + x;
+            if (cx < 0 || cx >= canvas_w) continue;
+            out[(size_t)cy * canvas_w + cx] = pixels[(size_t)y * width + x];
+        }
+    }
+}
+
 void Gpu::capture_display(DisplayFrame& out) const {
     static const int widths[4] = {256, 320, 512, 640};
     static const int divs[4] = {10, 8, 5, 4};
@@ -389,9 +405,13 @@ void Gpu::capture_display(DisplayFrame& out) const {
     out.enabled = !display_disabled_;
     out.interlaced = disp_mode_ & 0x20;
     out.pal = pal_;
-    // position on a PAL/NTSC "TV canvas": standard start 0x260 / line 0x23 (PAL)
+    // position on the PAL/NTSC TV canvas (see DisplayFrame)
+    const int lines = pal_ ? 288 : 240;
+    const int first_line = pal_ ? 24 : 16;
+    out.canvas_w = 2560 / div;
+    out.canvas_h = interlace480 ? lines * 2 : lines;
     out.canvas_x = (hrange_x1_ - 0x260) / div;
-    out.canvas_y = vrange_y1_ - (pal_ ? 0x23 : 0x10);
+    out.canvas_y = (vrange_y1_ - first_line) * (interlace480 ? 2 : 1);
     out.pixels.assign((size_t)w * h, 0);
     if (display_disabled_) return;
     for (int y = 0; y < h; y++) {
