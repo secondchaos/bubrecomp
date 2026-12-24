@@ -1,5 +1,8 @@
 #include "recomp/code_registry.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 #include <algorithm>
 #include <cstring>
 
@@ -269,7 +272,19 @@ uint32_t g_ring[64];
 unsigned g_ring_pos = 0;
 }  // namespace
 void trace_block(Cpu& c, uint32_t addr) {
-    (void)c;
+    static const std::vector<uint32_t> probes = [] {
+        std::vector<uint32_t> v;
+        if (const char* e = std::getenv("BB_PROBE_PC"))
+            for (const char* p = e; *p;) {
+                char* end;
+                v.push_back((uint32_t)std::strtoul(p, &end, 16));
+                p = *end == ',' ? end + 1 : end;
+                if (end == p && *p) break;
+            }
+        return v;
+    }();
+    for (uint32_t pr : probes)
+        if (addr == pr && c.m) std::printf("P %08X %lld\n", addr, (long long)(c.cycles - c.m->last_vblank_cycles));
     block_hist()[addr]++;
     g_ring[g_ring_pos++ & 63] = addr;
 }

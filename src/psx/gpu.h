@@ -132,6 +132,15 @@ private:
     // busy_until2_ (in half CPU cycles); costs follow Mednafen's model.
     int64_t busy_until2_ = 0;
     uint32_t clut_cache_key_ = 0xFFFFFFFFu;
+    // texture cache timing (256 lines of 8 bytes, Mednafen's GetTexel tags)
+    mutable uint32_t tc_tag_[256];
+    mutable uint32_t tc_last_line_ = ~0u;
+    mutable int64_t tc_cost_ = 0;   // accumulated miss cost of the current primitive
+    void tc_invalidate() {
+        for (auto& t : tc_tag_) t = ~0u;
+        tc_last_line_ = ~0u;
+    }
+    void set_texpage(uint32_t tp);   // updates the page bits, invalidating the cache when needed
     void charge(int64_t half_cycles);
     void charge_clut(uint16_t clut, int depth);
     bool busy() const;

@@ -37,7 +37,10 @@ pipeline model of the reference emulator (Mednafen's R3000A core,
 * MFHI/MFLO stall until MULT (7 cycles) / DIV (37) has finished.
 
 Blocks start from an idle pipeline (absorption does not continue across a
-branch). At run time every block also pays for **instruction cache** misses:
+branch). Loads that do not hit main RAM are corrected at run time in the bus:
+scratchpad loads have no latency, most I/O registers cost 1 bus cycle, the
+CD-ROM controller 6 (per byte) and the SPU 16/36 cycles, like the
+reference. At run time every block also pays for **instruction cache** misses:
 a 4 KiB direct-mapped cache with 16-byte lines is tracked per block (miss =
 3 + number of words filled from the fetched word to the end of the line;
 uncached KSEG1 code costs 4 extra cycles per instruction). FlushCache and
@@ -72,7 +75,10 @@ the game logic slows down (lag frames). The GPU therefore keeps a "busy
 until" time: every command charges setup and per-row costs (Mednafen's
 model: triangle setup 64+18 half-cycles, +180/288/450 for textured /
 Gouraud / both, per row ×2 for shaded/textured, ×1.5 for semi-transparent,
-sprites per row, fills 46 + rows·(w/8+9), CLUT cache loads 16/256). DMA
+sprites per row, fills 46 + rows·(w/8+9), CLUT cache loads 16/256,
+**texture cache**: 256 lines of 8 bytes tagged like the hardware's cache,
+4 per miss, flushed on texture page / mode changes, VRAM transfers and
+GP0(01h)). DMA
 channel 2 completes and GPUSTAT reports idle only when the work is done.
 
 Verification: libgpu's DrawSync poll counter (0x8005D124 in BUBBLE.EXE) is

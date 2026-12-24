@@ -65,6 +65,7 @@ void Machine::update_irq_line() {
 
 void Machine::on_vblank() {
     vblank_count++;
+    last_vblank_cycles = cpu.cycles;
     if (logx::level() <= logx::Level::Debug && vblank_count % 50 == 0)
         LOG_DEBUG("stats", "frame %llu: cd sectors=%llu int1=%llu dropped=%llu xa=%llu",
                   (unsigned long long)vblank_count, (unsigned long long)cdrom.stat_sectors_,

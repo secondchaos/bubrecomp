@@ -64,6 +64,7 @@ public:
 
     // ---- state -------------------------------------------------------------
     Cpu cpu;
+    int64_t last_vblank_cycles = 0;   // CPU time of the last vblank (diagnostics)
     std::vector<uint8_t> ram;       // 2 MiB + padding
     std::vector<uint8_t> scratch;   // 1 KiB + padding
     std::vector<uint8_t> bios_rom;  // fake ROM contents (zeros + vectors)

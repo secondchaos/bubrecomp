@@ -10,6 +10,7 @@
 namespace psx {
 
 Gpu::Gpu(Machine& m) : m_(m), vram_(1024 * 512, 0) {
+    tc_invalidate();
     next_line_at_ = cycles_per_line_fp() >> 16;
     m_.scheduler.schedule(EventId::VideoLine, next_line_at_);
 }
@@ -272,11 +273,12 @@ void Gpu::gp0_command(const uint32_t* w) {
         return;
     }
     if (c >= 0x60 && c < 0x80) { draw_rect(w, c); return; }
-    if (c >= 0x80 && c < 0xA0) { vram_copy(w); return; }
-    if (c >= 0xA0 && c < 0xC0) { begin_vram_write(w); return; }
-    if (c >= 0xC0 && c < 0xE0) { begin_vram_read(w); return; }
+    if (c >= 0x80 && c < 0xA0) { tc_invalidate(); vram_copy(w); return; }
+    if (c >= 0xA0 && c < 0xC0) { tc_invalidate(); begin_vram_write(w); return; }
+    if (c >= 0xC0 && c < 0xE0) { tc_invalidate(); begin_vram_read(w); return; }
     switch (c) {
-        case 0x00: case 0x01: break;
+        case 0x00: break;
+        case 0x01: tc_invalidate(); clut_cache_key_ = 0xFFFFFFFFu; break;   // clear cache
         case 0x02: fill_rect(w); break;
         case 0x1F: irq1_ = true; m_.irq.raise(irq::GPU); break;
         case 0xE1: set_draw_mode(w[0]); break;
@@ -307,9 +309,19 @@ void Gpu::gp0_command(const uint32_t* w) {
     }
 }
 
+void Gpu::set_texpage(uint32_t tp) {
+    // like the reference: a different page, or a change between 4-bit and
+    // the other modes, flushes the texture cache
+    const uint32_t old = texpage_;
+    const bool old_mode = ((old >> 7) & 3) != 0, new_mode = ((tp >> 7) & 3) != 0;
+    if ((old & 0x1F) != (tp & 0x1F) || old_mode != new_mode) tc_invalidate();
+    texpage_ = tp;
+}
+
 void Gpu::set_draw_mode(uint32_t v) {
-    texpage_ = v & 0x7FF;
+    set_texpage(v & 0x7FF);
     dither_ = (v >> 9) & 1;
+    if (((v >> 11) & 1) != (uint32_t)tex_disable_) tc_invalidate();
     tex_disable_ = (v >> 11) & 1;
     rect_flip_x_ = (v >> 12) & 1;
     rect_flip_y_ = (v >> 13) & 1;

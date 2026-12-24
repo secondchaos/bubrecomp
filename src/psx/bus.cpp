@@ -17,6 +17,15 @@ void warn_once(uint32_t addr, const char* what) {
     if (seen.insert(addr).second) LOG_WARN("bus", "%s at %08X", what, addr);
 }
 
+constexpr int kRamLoadBusCycles = 3;
+
+// Bus cycles of an I/O read (Mednafen's PSX_MemRead / PSX_ReadCost).
+int io_read_cycles(uint32_t p, int bytes) {
+    if (p >= 0x1F801C00u && p <= 0x1F801FFFu) return bytes == 4 ? 36 : 16;   // SPU
+    if (p >= 0x1F801800u && p <= 0x1F80180Fu) return bytes == 1 ? 6 : bytes == 2 ? 12 : 24;   // CD-ROM
+    return 1;
+}
+
 uint32_t io_read(Machine& m, uint32_t p, Width w) {
     const uint32_t off = p - 0x1F801000;
     if (off < 0x24) return m.mem_ctrl[off / 4];
@@ -104,12 +113,17 @@ uint32_t read_slow(Cpu& c, uint32_t a) {
         std::memcpy(&v, c.ram + (p & kRamMask), n);
         return v;
     }
+    // The recompiler charged every load as a main RAM load (3 bus cycles,
+    // timing.h); correct the bus part for the other regions like the
+    // reference (scratchpad: no latency, most I/O 1 cycle, CD 6, SPU 16).
     if ((p & 0xFFFFFC00u) == 0x1F800000u) {
+        c.cycles -= kRamLoadBusCycles + 2;
         uint32_t v = 0;
         std::memcpy(&v, c.scratch + (p & 0x3FF), n);
         return v;
     }
     if (p >= 0x1F801000u && p < 0x1F803000u) {
+        c.cycles += io_read_cycles(p, n) - kRamLoadBusCycles;
         if (p >= 0x1F801C00u) m.spu.catch_up();
         uint32_t v = io_read(m, p, W);
         if (W == Width::B8) v &= 0xFF;

@@ -47,6 +47,7 @@ struct Cpu {
     uint32_t icache_tag[256];
     uint8_t icache_from[256];
     bool icache_on = true;        // cache control register bit 11
+    uint64_t stat_insns = 0, stat_icache = 0;   // trace builds: executed instructions, I-cache miss cycles
     void icache_flush() {
         for (auto& t : icache_tag) t = 1;   // never equals a line address
     }

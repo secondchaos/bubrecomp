@@ -31,6 +31,20 @@ inline uint16_t Gpu::texel(int u, int v, int tp_x, int tp_y, int depth, int clut
     u &= 0xFF;
     v &= 0xFF;
     const int y = (tp_y + v) & 511;
+    {
+        // texture cache timing: one 8-byte line per tag, miss costs 4
+        const uint32_t hx = (uint32_t)((tp_x + (u >> (depth >= 2 ? 0 : 2 - depth))) & 1023);
+        const uint32_t gro = (uint32_t)y * 1024u + hx, line = gro & ~3u;
+        if (line != tc_last_line_) {
+            tc_last_line_ = line;
+            const uint32_t idx = depth == 0 ? (((gro >> 2) & 0x3) | ((gro >> 8) & 0xFC))
+                                            : (((gro >> 2) & 0x7) | ((gro >> 7) & 0xF8));
+            if (tc_tag_[idx] != line) {
+                tc_tag_[idx] = line;
+                tc_cost_ += 4;
+            }
+        }
+    }
     switch (depth) {
         case 0: {
             const uint16_t word = vram_[y * 1024 + ((tp_x + (u >> 2)) & 1023)];
@@ -90,7 +104,7 @@ void Gpu::draw_polygon(const uint32_t* w, uint32_t c) {
             v[i].u = v[i].v = 0;
         }
     }
-    if (tex) texpage_ = (texpage_ & ~0x1FFu) | (tpage & 0x1FF);
+    if (tex) set_texpage((texpage_ & ~0x1FFu) | (tpage & 0x1FF));
     else tpage = (uint16_t)texpage_;
     // setup time (Mednafen's approximate model, half CPU cycles)
     const int64_t extra = (gouraud && tex) ? 150 * 3 : gouraud ? 96 * 3 : tex ? 60 * 3 : 0;
@@ -196,7 +210,8 @@ void Gpu::raster_triangle(const Vertex* a, const Vertex* b, const Vertex* c, boo
         span_cost += (int64_t)row * row_factor2 / 2;
     }
     pixels_drawn_ += drawn * (textured ? 2 : 1);
-    charge(span_cost);
+    charge(span_cost + tc_cost_);
+    tc_cost_ = 0;
 }
 
 // ---------------------------------------------------------------- rectangles
@@ -267,6 +282,8 @@ void Gpu::draw_rect(const uint32_t* w, uint32_t c) {
         }
     }
     pixels_drawn_ += drawn * (tex ? 2 : 1);
+    charge(tc_cost_);
+    tc_cost_ = 0;
 }
 
 // ---------------------------------------------------------------- lines

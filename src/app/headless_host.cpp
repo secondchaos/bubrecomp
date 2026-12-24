@@ -1,6 +1,7 @@
 #include "app/headless_host.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/log.h"
@@ -62,6 +63,10 @@ void HeadlessHost::frame(psx::Machine& m) {
         }
     script.update(frame_, m.ram.data(), rf);
     if (rf >= 0 && !watch.empty()) {
+        if (std::getenv("BB_STATS")) {
+            std::printf("S %llu %llu\n", (unsigned long long)m.cpu.stat_insns, (unsigned long long)m.cpu.stat_icache);
+            m.cpu.stat_insns = m.cpu.stat_icache = 0;
+        }
         std::string line = "W " + std::to_string(rf);
         for (uint32_t a : watch) {
             uint32_t w;
