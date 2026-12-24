@@ -79,7 +79,7 @@ frames) and screenshots are compared.
 | Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |
 | PAL timing 49.76 Hz | | exact | ✔ | |
 | Lag frames / slowdown | GPU+CPU time | GPU time model | ✔ matches in round 1 | CPU time is an estimate |
-| Rainbow Islands gameplay | `tests/input/rainbow_play.txt` | title, credits, world map, round 1 playable (own SIO pad driver) | ✔ functional | not yet compared with the reference; its title sequence runs ≈58 frames earlier than in the reference |
+| Rainbow Islands gameplay | `tests/input/rainbow_play.txt` | title, credits, world map, round 1 playable (own SIO pad driver) | ✔ functional | state machine of the title/attract sequence follows the reference within ±3 frames over 3500 frames (same 169 CD commands) |
 | Controller port (SIO0) | unit test `sio_digital_pad_protocol` | digital pad protocol 0x01/0x42 → 0x41 0x5A buttons, /ACK timing | ✔ | Rainbow Islands reads pads through SIO, Bubble Bobble through the BIOS |
 | Controllers, 2 players, hot-plug | | SDL GameController + keyboard | ✔ | analog modes not supported (game is digital) |
 | Memory card | not used by Bubble Bobble | – | – | |

@@ -214,7 +214,7 @@ void Cdrom::error_response(uint8_t code) {
 // ---------------------------------------------------------------- commands
 void Cdrom::execute_command(uint8_t cmd) {
     auto param = [&](size_t i) -> uint8_t { return i < params_.size() ? params_[i] : 0; };
-    LOG_DEBUG("cdrom", "command %02X (%zu params)", cmd, params_.size());
+    LOG_DEBUG("cdrom", "command %02X (%zu params) @%lld", cmd, params_.size(), (long long)m_.cpu.cycles);
     switch (cmd) {
         case 0x01:   // Getstat
             queue_response(3, {stat()}, kAckDelay);
@@ -364,12 +364,15 @@ void Cdrom::stop_drive(bool motor_off) {
 }
 
 void Cdrom::start_read(bool with_seek) {
-    int64_t delay = sector_cycles();
-    if (with_seek && setloc_pending_) {
-        delay += seek_cycles(pos_, seek_target_);
-        pos_ = seek_target_;
-        setloc_pending_ = false;
-    }
+    // Already reading the requested data: the read simply continues.
+    if (drive_ == Drive::Reading && !(with_seek && setloc_pending_)) return;
+    // Otherwise the drive (re)seeks to the target first - also right after
+    // a SeekL, where the target is the current position: restarting from
+    // the paused state costs the resume delay (Mednafen's ReadN/ReadS).
+    const int target = (with_seek && setloc_pending_) ? seek_target_ : pos_;
+    const int64_t delay = sector_cycles() + seek_cycles(pos_, target);
+    pos_ = target;
+    setloc_pending_ = false;
     paused_ = false;
     drive_ = Drive::Reading;
     data_fifo_.clear();

@@ -87,7 +87,11 @@ recompilation follows the reference frame for frame through a round of play
 * **CD-ROM**: 75 / 150 sectors per second, acknowledge ≈0xC4E1 cycles,
   seek time proportional to the distance (+300 ms for long seeks, resume
   penalty after Pause, short-seek penalty) following Mednafen's measurements,
-  without random jitter (deterministic runs).
+  without random jitter (deterministic runs). Like Mednafen, ReadN/ReadS
+  always re-seek when the drive is not already reading – also right after a
+  SeekL – and so pay the resume-from-pause delay (≈1.8 frames per file in
+  Rainbow Islands' loader; its title now appears within 2 frames of the
+  reference instead of 48 frames early).
 * **SPU**: one sample every 768 CPU cycles; the SPU catches up before every
   SPU register access, so key-on/off happen at the correct sample.
 * **DMA**: transfers move their data immediately; the channel stays busy for
