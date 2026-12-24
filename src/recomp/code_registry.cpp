@@ -111,7 +111,7 @@ struct Step {
 Step step(Cpu& c, uint32_t pc) {
     const uint32_t w = ld32(c, pc);
     c.pc = pc;
-    c.cycles += 1;
+    c.cycles += 1 + c.icache_fetch(pc, 1);
     const uint32_t op = w >> 26, rs = (w >> 21) & 31, rt = (w >> 16) & 31, rd = (w >> 11) & 31;
     const uint32_t sa = (w >> 6) & 31, fn = w & 63;
     const uint32_t imm = w & 0xFFFF;

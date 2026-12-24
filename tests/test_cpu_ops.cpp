@@ -125,3 +125,19 @@ TEST(bios_rand_lcg) {
     f.m.bios.call_vector(f.c, 0xA0);
     CHECK_EQ(f.c.r[2], ((1u * 0x41C64E6Du + 0x3039u) >> 16) & 0x7FFFu);
 }
+
+TEST(icache_timing_model) {
+    Fixture f;
+    Cpu& c = f.c;
+    c.icache_flush();
+    // cold: two lines, fill from word 1 (3+3) and from word 0 (3+4)
+    CHECK_EQ(c.icache_fetch(0x80010004u, 5), 13u);
+    CHECK_EQ(c.icache_fetch(0x80010004u, 5), 0u);       // hot
+    CHECK_EQ(c.icache_fetch(0x80010000u, 1), 7u);       // word 0 was never filled
+    CHECK_EQ(c.icache_fetch(0x80010000u, 8), 0u);
+    CHECK_EQ(c.icache_fetch(0x80011000u, 1), 7u);       // same index, other tag: evicts
+    CHECK_EQ(c.icache_fetch(0x80010000u, 1), 7u);
+    CHECK_EQ(c.icache_fetch(0xA0010000u, 3), 12u);      // KSEG1 is uncached
+    c.icache_on = false;
+    CHECK_EQ(c.icache_fetch(0x80010000u, 2), 8u);
+}

@@ -1,4 +1,5 @@
 #include "bios/hle_bios.h"
+#include "bios/bios_timing.h"
 
 #include <cstdio>
 #include <algorithm>
@@ -65,13 +66,19 @@ bool HleBios::is_bios_address(uint32_t addr) const {
 
 void HleBios::call_vector(Cpu& c, uint32_t vector) {
     const uint32_t p = vector & 0x1FFFFFFFu;
-    if (p == 0xA0) return a0(c, c.r[9] & 0xFF);
-    if (p == 0xB0) return b0(c, c.r[9] & 0xFF);
-    if (p == 0xC0) return c0(c, c.r[9] & 0xFF);
-    const uint32_t off = p - kFakeVectorBase;
-    const uint32_t table = off >> 12, fn = (off & 0xFFF) >> 2;
-    if (table == 0) return a0(c, fn);
-    if (table == 1) return b0(c, fn);
+    uint32_t table, fn;
+    if (p == 0xA0 || p == 0xB0 || p == 0xC0) {
+        table = p;
+        fn = c.r[9] & 0xFF;
+    } else {
+        const uint32_t off = p - kFakeVectorBase;
+        table = 0xA0 + (off >> 12) * 0x10;
+        fn = (off & 0xFFF) >> 2;
+    }
+    // time the real kernel needs (charged first: some calls do not return)
+    c.cycles += bios_timing::call_cost(table, fn, c.r[4], c.r[5], c.r[6]);
+    if (table == 0xA0) return a0(c, fn);
+    if (table == 0xB0) return b0(c, fn);
     return c0(c, fn);
 }
 
@@ -296,7 +303,7 @@ void HleBios::a0(Cpu& c, uint32_t fn) {
         case 0x3E: LOG_INFO("guest", "%s", guest_string(a0r).c_str()); break;   // puts
         case 0x3C: guest_putchar((char)a0r); break;   // putchar
         case 0x43: exec(c, a0r, a1r, a2r); break;
-        case 0x44: break;   // FlushCache
+        case 0x44: c.icache_flush(); break;   // FlushCache
         case 0x49: m_.gpu.write_gp0(a0r); v0 = 1; break;   // GPU_cw
         case 0x4A: break;   // GPU_cwp
         case 0x4D: v0 = m_.gpu.read_status(); break;
@@ -407,6 +414,7 @@ void HleBios::c0(Cpu& c, uint32_t fn) {
 
 // ---------------------------------------------------------------- syscalls
 void HleBios::syscall(Cpu& c) {
+    c.cycles += bios_timing::kSyscall;
     switch (c.r[4]) {
         case 0: break;   // NoFunction
         case 1:          // EnterCriticalSection
@@ -564,6 +572,7 @@ void HleBios::exec(Cpu& c, uint32_t header, uint32_t argc, uint32_t argv) {
     const uint32_t b_addr = ld32(c, header + 0x18), b_size = ld32(c, header + 0x1C);
     const uint32_t s_addr = ld32(c, header + 0x20), s_size = ld32(c, header + 0x24);
     exec_count_++;
+    c.icache_flush();
     char buf[128];
     std::snprintf(buf, sizeof buf, "pc0=%08X text=%08X+%X", pc0, t_addr, t_size);
     last_exec_ = buf;
@@ -634,6 +643,7 @@ void HleBios::take_interrupt(Cpu& c) {
     if (in_exception_) return;
     in_exception_ = true;
     LOG_TRACE("irq", "@%lld take interrupt stat=%03X mask=%03X", (long long)c.cycles, m_.irq.stat(), m_.irq.mask());
+    c.cycles += bios_timing::interrupt_cost(m_.irq.stat() & m_.irq.mask());
     uint32_t saved_r[32];
     std::memcpy(saved_r, c.r, sizeof saved_r);
     const uint32_t saved_hi = c.hi, saved_lo = c.lo, saved_sr = c.sr, saved_pc = c.pc;

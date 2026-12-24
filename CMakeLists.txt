@@ -90,6 +90,7 @@ add_executable(bb_tests tests/test_main.cpp tests/test_gte.cpp tests/test_cpu_op
 target_include_directories(bb_tests PRIVATE src tests)
 target_link_libraries(bb_tests PRIVATE psxrt)
 add_test(NAME unit COMMAND bb_tests)
+add_test(NAME recompiler_timing COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_recompile_timing.py)
 # Needs the disc recorded by tools/prepare.py: boots through the intro and the
 # menu into Bubble Bobble.
 add_test(NAME boot_to_bubble

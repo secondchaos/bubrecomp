@@ -127,7 +127,10 @@ template <Width W>
 void write_slow(Cpu& c, uint32_t a, uint32_t v) {
     Machine& m = *c.m;
     if (a >= 0xFFFE0000u) {
-        if (a == 0xFFFE0130u) m.cache_ctrl = v;
+        if (a == 0xFFFE0130u) {
+            m.cache_ctrl = v;
+            c.icache_on = (v & 0x800) != 0;
+        }
         return;
     }
     const uint32_t p = a & 0x1FFFFFFFu;

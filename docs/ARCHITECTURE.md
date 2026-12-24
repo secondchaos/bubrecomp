@@ -40,8 +40,9 @@ PS1 BIOS ROM is not part of the game.
     semantics, also when the delay slot modifies the condition register);
   * `jal` → native call, `jr ra` → `return`, recovered jump tables → `switch`
     with `goto`, any other indirect transfer → `psx::dispatch_call`;
-  * every basic block adds its estimated cycle count to `c.cycles`
-    (1 per instruction + 3 per load, see TIMING.md); loop heads (targets of
+  * every basic block adds its cycle count to `c.cycles` (statically
+    computed load-pipeline model plus a run-time instruction cache check,
+    see TIMING.md); loop heads (targets of
     backward branches) poll the event scheduler (`PSX_CHECK_EVENTS`), so busy
     loops see time pass and interrupts are delivered;
   * memory access through inline helpers with a fast path for main RAM;

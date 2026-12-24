@@ -22,10 +22,47 @@ game speed never depends on it.
 
 ## CPU time
 
-Recompiled code has no cycle-exact pipeline model. Each basic block adds
-`instructions + 3 × loads` cycles (main RAM latency; the R3000A has no data
-cache). The estimate is used only for *relative* timing: busy-wait loops,
-VSync timeouts, the amount of work that fits into a frame.
+Recompiled code has no per-instruction timing at run time; instead the
+recompiler computes the cost of every basic block statically with the load
+pipeline model of the reference emulator (Mednafen's R3000A core,
+`block_cycles()` in `tools/recompile.py`):
+
+* 1 cycle per instruction;
+* a main RAM load stalls 3 (bus) + 2 cycles, plus 2 more unless the previous
+  instruction committed a load;
+* up to that latency is absorbed again by the instructions after the load
+  delay slot, until one of them reads or writes the loaded register
+  (including Mednafen's bookkeeping quirks, so `lbu; nop; bne` costs 9
+  cycles, a load followed by independent work much less);
+* MFHI/MFLO stall until MULT (7 cycles) / DIV (37) has finished.
+
+Blocks start from an idle pipeline (absorption does not continue across a
+branch). At run time every block also pays for **instruction cache** misses:
+a 4 KiB direct-mapped cache with 16-byte lines is tracked per block (miss =
+3 + number of words filled from the fetched word to the end of the line;
+uncached KSEG1 code costs 4 extra cycles per instruction). FlushCache and
+Exec invalidate it.
+
+**BIOS time.** The HLE kernel runs natively, but the real kernel needs CPU
+time that games feel (it was ≈4 % of every frame in Bubble Bobble: the
+VBlank handler with pad polling alone takes ≈16 000 cycles). The cost of
+every BIOS entry was measured with an instrumented reference (cycles spent
+in the kernel per A0/B0/C0 function and per interrupt source) and is charged
+by the HLE (`src/bios/bios_timing.h`); memcpy/memset/bzero are charged per
+byte from the cost of their ROM loops (uncached ROM code: 5 cycles per
+instruction).
+
+**DMA halts.** Like the reference, the CPU is halted while a manual-mode
+transfer (OTC, CD-ROM) or a GPU block transfer (LoadImage) owns the bus;
+linked-list GPU DMA, SPU and MDEC transfers run beside the CPU.
+
+Verification: the game's decompressor (`fn_80041550` bit reader, LZ copy
+loops) produces the same number of bytes per frame as the reference within
+≈1 %, and the loading pauses before a round / after game over last the same
+number of frames (14/14, 7/7, 2/2, 54/55). The old estimate
+(`instructions + 3 × loads`, no BIOS time) was 20–30 % too fast there
+(11 instead of 14 frames); it can still be selected with
+`BB_SIMPLE_TIMING=1 tools/prepare.py` for experiments.
 
 ## GPU rendering time
 
@@ -54,7 +91,8 @@ recompilation follows the reference frame for frame through a round of play
 * **SPU**: one sample every 768 CPU cycles; the SPU catches up before every
   SPU register access, so key-on/off happen at the correct sample.
 * **DMA**: transfers move their data immediately; the channel stays busy for
-  the bus time (words, or device throughput) and then raises its interrupt.
+  the bus time (words, or device throughput) and then raises its interrupt
+  (the CPU waits for manual-mode and GPU block transfers, see above).
 
 ## Known differences
 

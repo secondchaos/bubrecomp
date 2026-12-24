@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -36,9 +37,77 @@ from analyze import Program, Function, load_program  # noqa: E402
 
 RN = mips.REG_NAMES
 
-# Extra cycles charged for a load (main RAM latency; the R3000A has no data
-# cache). See docs/TIMING.md.
+# Extra cycles charged for a load by the simple model (interpreter and
+# --simple-timing). See docs/TIMING.md.
 LOAD_PENALTY = 3
+
+# Load timing of the reference model (Mednafen's R3000A core): a main RAM
+# load stalls 3 (bus) + 2 (load pipeline) cycles, plus 2 when the previous
+# instruction did not commit a load; up to that latency is absorbed again by
+# the instructions following the load delay slot until one of them touches
+# the loaded register. MULT/DIV results stall MFHI/MFLO.
+RAM_LOAD_LATENCY = 5
+MULT_LATENCY = 7      # operands < 2^11 (Mednafen: 7/10/14 depending on rs)
+DIV_LATENCY = 37
+_DUMMY = 34           # "no load pending" slot (Mednafen's LDWhich 0x22)
+
+
+def block_cycles(insns: list) -> int:
+    """Cycles of a straight-line instruction sequence under the reference
+    model, starting from an idle pipeline (no pending load or absorption)."""
+    ra = [0] * 35          # absorbable cycles per register
+    raw = 0                # register whose absorption is being consumed
+    ld_which = _DUMMY
+    ld_absorb = 0
+    fudge = _DUMMY
+    t = 0
+    muldiv_done = -1
+    for i in insns:
+        # instruction fetch / issue
+        if ra[raw]:
+            ra[raw] -= 1
+        else:
+            t += 1
+        m = i.mnem
+        is_load = i.kind == K_LOAD
+        # operand dependencies cancel pending absorption
+        keep0 = ra[0]
+        for r in mips.reads_regs(i):
+            ra[r] = 0
+        if not is_load:
+            w = mips.writes_reg(i)
+            if w is not None:
+                ra[w] = 0
+        ra[0] = keep0
+        if is_load and m != "lwc2" and ld_which == i.rt:
+            ld_which = 0
+        # commit the previous instruction's load
+        ra[ld_which] = ld_absorb
+        fudge = ld_which
+        raw |= ld_which & 0x1F
+        ld_which = _DUMMY
+        if is_load:
+            ld_which = _DUMMY if m == "lwc2" else i.rt
+            ra[raw] = 0
+            raw = 0
+            if (fudge >> 4) & 2:
+                t += 2
+            lat = RAM_LOAD_LATENCY - (1 if m == "lwc2" else 0)
+            t += lat
+            ld_absorb = lat
+        elif m in ("mult", "multu"):
+            muldiv_done = t + MULT_LATENCY
+        elif m in ("div", "divu"):
+            muldiv_done = t + DIV_LATENCY
+        elif m in ("mfhi", "mflo") and t < muldiv_done:
+            if t == muldiv_done - 1:
+                muldiv_done -= 1
+            else:
+                while t < muldiv_done:
+                    if ra[raw]:
+                        ra[raw] -= 1
+                    t += 1
+    return t
 
 
 def R(n: int) -> str:
@@ -53,8 +122,13 @@ def hx(v: int) -> str:
     return f"0x{v & 0xFFFFFFFF:08X}u"
 
 
+def simple_cycles(insns: list) -> int:
+    return sum(1 + (LOAD_PENALTY if i.kind == K_LOAD else 0) for i in insns)
+
+
 class Emitter:
-    def __init__(self, prog: Program, module: str):
+    def __init__(self, prog: Program, module: str, simple_timing: bool = False):
+        self.cost = simple_cycles if simple_timing else block_cycles
         self.p = prog
         self.module = module
         self.hazards: list[str] = []
@@ -239,17 +313,17 @@ class Emitter:
         for a in addrs:
             if f.insns[a].has_delay_slot:
                 delay_slots.add(a + 4)
-        block_len = {}
+        block_insns = {}
         cur = None
         for a in addrs:
             is_ds = a in delay_slots
             if cur is None or (not is_ds and (a in leaders or (a - 4) not in f.insns)):
                 cur = a
-                block_len[cur] = 0
-            # estimated cycles: 1 per instruction + memory latency of loads
-            block_len[cur] += 1 + (LOAD_PENALTY if f.insns[a].kind == K_LOAD else 0)
+                block_insns[cur] = []
+            block_insns[cur].append(f.insns[a])
             if is_ds:
                 cur = None   # the instruction after a delay slot starts a new block
+        block_len = {a: self.cost(ins) for a, ins in block_insns.items()}
         prev_fallthrough = False
         k = 0
         n = len(addrs)
@@ -267,7 +341,7 @@ class Emitter:
                 if a in backward_targets:
                     emit("  PSX_CHECK_EVENTS(c);")
                 if a in block_len:
-                    emit(f"  PSX_BLOCK(c, {hx(a)}, {block_len[a]});")
+                    emit(f"  PSX_BLOCK(c, {hx(a)}, {block_len[a]}, {len(block_insns[a])});")
             self.check_load_hazard(f, a, i)
             txt = i.text()
             if i.has_delay_slot:
@@ -287,7 +361,7 @@ class Emitter:
                         emit(f"  goto L_{a + 8:08X};")
                         f.labels.add(a + 8)
                     emit(f"L_{a + 4:08X}:;")
-                    emit(f"  PSX_BLOCK(c, {hx(a + 4)}, {1 + (LOAD_PENALTY if ds.kind == K_LOAD else 0)});")
+                    emit(f"  PSX_BLOCK(c, {hx(a + 4)}, {self.cost([ds])}, 1);")
                     emit(f"  {ds_code}  // {ds_txt}")
                     if (a + 8) not in f.insns:
                         emit(f"  psx::dispatch_jump(c, {hx(a + 8)}); return;")
@@ -362,7 +436,7 @@ class Emitter:
 
 def generate(prog: Program, module: str, outdir: Path, per_file: int = 250):
     outdir.mkdir(parents=True, exist_ok=True)
-    em = Emitter(prog, module)
+    em = Emitter(prog, module, simple_timing=os.environ.get("BB_SIMPLE_TIMING") == "1")
     funcs = [prog.functions[a] for a in sorted(prog.functions)]
     ns = f"gen_{module}"
     # header with prototypes

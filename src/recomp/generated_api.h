@@ -176,11 +176,11 @@ inline void op_divu(Cpu& c, uint32_t a, uint32_t b) {
 
 // ---- per-block bookkeeping ---------------------------------------------------
 #if defined(PSX_TRACE_BLOCKS)
-#define PSX_BLOCK(c, addr, cost) \
-    do { (c).cycles += (cost); (c).pc = (addr); psx::trace_block(c, addr); } while (0)
+#define PSX_BLOCK(c, addr, cost, n) \
+    do { (c).cycles += (cost) + (c).icache_fetch(addr, n); (c).pc = (addr); psx::trace_block(c, addr); } while (0)
 namespace psx { void trace_block(Cpu& c, uint32_t addr); }
 #else
-#define PSX_BLOCK(c, addr, cost) ((c).cycles += (cost))
+#define PSX_BLOCK(c, addr, cost, n) ((c).cycles += (cost) + (c).icache_fetch(addr, n))
 #endif
 
 #define PSX_CHECK_EVENTS(c) \

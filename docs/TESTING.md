@@ -68,7 +68,8 @@ frames) and screenshots are compared.
 | Enemy AI (round 1) | | state identical | ✔ verified | |
 | Bubble capture/pop, score | | state identical | ✔ verified | |
 | Bonus items | random order per game | same algorithm | ✔ | order depends on boot/load timing (as on hardware) |
-| Later rounds via the game's debug menu | warp with "Map number" | round 6 and the round-100 boss (captive parents, boss attacks) run | ✔ functional | not yet compared with the reference; ending not reached by script |
+| Later rounds via the game's debug menu | warp with "Map number" (`tests/input/round100_boss.txt`) | round 100 boss fight: game RAM identical to the reference for 2400 frames after the warp (until the continue countdown ends) | ✔ verified | `refcompare.py --script tests/input/round100_boss.txt --sync 00009010=83501312`; ending not reached by script |
+| Loading pauses (decompression) | round start, game over → title | same length as the reference (14/14, 7/7, 2/2, 54/55 frames) | ✔ verified | see TIMING.md (CPU / BIOS cost model) |
 | Continue screen | after losing all lives | "CONTINUE" counter shown | ✔ functional | |
 | Options screen | credits, mono/stereo, sound test | shown and navigable | ✔ functional | |
 | 2 player game | 2P start, join-in with 2P Start | both work ("THANK YOU!", credits) | ✔ functional | not compared with the reference |

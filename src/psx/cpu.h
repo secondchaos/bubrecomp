@@ -40,6 +40,34 @@ struct Cpu {
 
     bool cache_isolated() const { return (sr & SR_ISC) != 0; }
 
+    // Instruction cache timing model (4 KiB direct mapped, 16-byte lines,
+    // Mednafen's fill costs). Only the timing is modelled; code is always
+    // read from RAM. `icache_from` is the first valid word of a line (a fill
+    // starts at the fetched word, earlier words stay invalid).
+    uint32_t icache_tag[256];
+    uint8_t icache_from[256];
+    bool icache_on = true;        // cache control register bit 11
+    void icache_flush() {
+        for (auto& t : icache_tag) t = 1;   // never equals a line address
+    }
+    // Extra cycles for fetching the `n` instructions starting at `addr`.
+    uint32_t icache_fetch(uint32_t addr, uint32_t n) {
+        if (addr >= 0xA0000000u || !icache_on) return 4 * n;   // uncached
+        uint32_t cost = 0;
+        const uint32_t end = addr + 4 * n;
+        while (addr < end) {
+            const uint32_t line = (addr >> 4) & 0xFF, word = (addr >> 2) & 3, tag = addr & ~0xFu;
+            if (icache_tag[line] != tag || word < icache_from[line]) [[unlikely]] {
+                cost += 3 + (4 - word);
+                icache_tag[line] = tag;
+                icache_from[line] = (uint8_t)word;
+            }
+            addr = tag + 16;
+        }
+        return cost;
+    }
+    Cpu() { icache_flush(); }
+
     uint32_t mfc0(int reg) const;
     void mtc0(int reg, uint32_t v);
     void rfe();

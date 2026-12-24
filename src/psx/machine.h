@@ -68,7 +68,7 @@ public:
     std::vector<uint8_t> bios_rom;  // fake ROM contents (zeros + vectors)
     uint32_t mem_ctrl[9]{};
     uint32_t ram_size_reg = 0x00000B88;
-    uint32_t cache_ctrl = 0;
+    uint32_t cache_ctrl = 0x0001E988;   // value left by the BIOS (I-cache on)
 
     Scheduler scheduler;
     InterruptController irq;

@@ -195,6 +195,10 @@ void Dma::run(int ch) {
     // the bus would have been occupied, then signals completion.
     r.done_at = m_.cpu.cycles + (cost > 0 ? cost : 1);
     if (to_dev) r.done_at = std::max(r.done_at, port->dma_busy_until());
+    // The DMA controller owns the bus: the CPU is halted until manual-mode
+    // transfers (OTC, CD-ROM) and GPU block transfers have finished (like
+    // the reference; linked lists and the SPU/MDEC run beside the CPU).
+    if (sync == 0 || (ch == Gpu && sync == 1)) m_.cpu.cycles = std::max(m_.cpu.cycles, r.done_at);
     reschedule();
 }
 
