@@ -34,11 +34,13 @@ identical through a full round of play.
 
 ## Outstanding
 
-* Systematic comparison of later rounds, boss and endings; 2-player mode
+* Systematic comparison of the ending and 2-player mode with the reference
+  (round 100 boss fight and the loading pauses already match, see
+  docs/TESTING.md)
 * Audio: in-game music/effects and XA match the reference (envelope
   correlation 0.965/0.98; Beetle attenuates its output to 75 %, explaining
   the level difference) – reverb not compared separately yet
-* Options screen, high score name entry, continue — verify
+* High score name entry — verify
 * CD-DA track 2: find out where the game uses it, verify playback
 * Function database: name the remaining state functions, score/extend
   logic, cheat sequences
@@ -58,13 +60,15 @@ identical through a full round of play.
 * Bonus item order depends on the frame on which a new game starts (RNG
   runs on the title screen) – identical behaviour to a real console, but it
   prevents bit-exact comparison without transferring the item table.
-* Remaining timing model approximations: CPU cycle estimate per block,
+* CPU timing follows the reference's load-pipeline model statically per
+  block (plus I-cache and measured BIOS costs); remaining approximations:
+  no absorption across branches, scratchpad loads charged like RAM,
   interrupts at check points (docs/TIMING.md).
 
 ## Next steps
 
-1. Extend `tools/refcompare.py` scenarios: rounds 2–10, death/continue,
-   2 players, attract demo.
-2. Audio comparison of in-game music/effects; fix level/reverb deviations.
+1. Extend `tools/refcompare.py` scenarios: 2 players, attract demo,
+   ending.
+2. Reverb comparison.
 3. Settings menu in the frontend, key remapping UI.
 4. Name more functions in `symbols/BUBBLE_EXE.toml`.
