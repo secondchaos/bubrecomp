@@ -38,7 +38,10 @@ frames) and screenshots are compared.
     title/intro timing) and one counter at 0x80177654 that is set before the
     round,
   * transient double-buffered sprite scratch (0x8017BC64..) and sequencer
-    state (0x80178F80..) in single snapshots (sampling phase within a frame).
+    state (0x80178F80..) in single snapshots (sampling phase within a frame),
+  * a graphics buffer at 0x8017C064..0x8017CB88 that is rewritten every 320
+    frames; in single snapshots it already holds the next contents in the
+    recompilation (identical again in the following snapshot).
   Player, enemies, bubbles, items, score and lives are identical.
 * **Frames**: geometry identical; remaining pixel differences are the 5-bit →
   8-bit colour expansion (reference shifts, we replicate the high bits) and
