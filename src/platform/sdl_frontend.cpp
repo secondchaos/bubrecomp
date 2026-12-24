@@ -6,6 +6,7 @@
 // presents the most recent frame with vsync.
 #include <SDL.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -89,7 +90,15 @@ private:
     void pace(bool pal) {
         const double period = pal ? (double)psx::kLinesPerFramePal * psx::kGpuClocksPerLinePal / psx::kGpuClockPal
                                   : (double)psx::kLinesPerFrameNtsc * psx::kGpuClocksPerLineNtsc / psx::kGpuClockNtsc;
-        const auto step = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(period));
+        // Keep the audio buffer near its target: the sound card clock and the
+        // system clock drift apart slightly, so the frame period is adjusted
+        // by at most +-0.5 % (inaudible, the game logic stays frame-locked).
+        double adjust = 1.0;
+        if (audio_.ok()) {
+            const double fill = (double)audio_.buffered() / (double)audio_.target();
+            adjust = 1.0 + std::clamp((fill - 1.0) * 0.01, -0.005, 0.005);
+        }
+        const auto step = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(period * adjust));
         const auto now = Clock::now();
         if (fast_forward_.load()) {
             deadline_ = now;

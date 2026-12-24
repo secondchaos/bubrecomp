@@ -22,6 +22,7 @@ public:
     void set_volume(int percent) { volume_.store(percent); }
     int volume() const { return volume_.load(); }
     size_t buffered() const;
+    size_t target() const { return target_frames_; }
     void clear();
 
 private:

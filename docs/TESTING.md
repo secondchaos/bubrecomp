@@ -68,10 +68,11 @@ frames) and screenshots are compared.
 | Enemy AI (round 1) | | state identical | ✔ verified | |
 | Bubble capture/pop, score | | state identical | ✔ verified | |
 | Bonus items | random order per game | same algorithm | ✔ | order depends on boot/load timing (as on hardware) |
-| Later rounds, bosses, endings | | not yet compared systematically | ◐ | |
-| 2 player game | | runs | ◐ not compared | |
+| Later rounds via the game's debug menu | warp with "Map number" | round 6 and the round-100 boss (captive parents, boss attacks) run | ✔ functional | not yet compared with the reference; ending not reached by script |
+| Continue screen | after losing all lives | "CONTINUE" counter shown | ✔ functional | |
+| Options screen | credits, mono/stereo, sound test | shown and navigable | ✔ functional | |
+| 2 player game | 2P start, join-in with 2P Start | both work ("THANK YOU!", credits) | ✔ functional | not compared with the reference |
 | Attract demo | | runs | ✔ visually | |
-| Options screen | | | ◐ | |
 | Sound effects, music (SPU) | libsnd SEQ/VAB | envelope correlation 0.965 with the reference in round 1 | ✔ verified | Beetle attenuates its output to 75 %, we output the hardware level |
 | CD-DA track 2 | | implemented | ◐ not yet observed in use | |
 | Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |

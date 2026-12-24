@@ -36,11 +36,23 @@ environments, ordering tables) and waits for the next vertical blank with
 
 `title_screen_loop` calls `rand()` once per iteration (the RNG keeps
 running while the title is shown) and watches three button sequences with
-`fn_8001EA08` (a sequence matcher over the newly pressed button):
+`fn_8001EA08` (a sequence matcher over the newly pressed button,
+0x80178F14). The game's pad word is the BIOS pad buffer read big-endian
+(bit 15 Left, 14 Down, 13 Right, 12 Up, 11 Start, 8 Select, 7 Square,
+6 Cross, 5 Circle, 4 Triangle, 3 R1, 2 L1, 1 R2, 0 L2). The sequences
+(0x80055F3C/4C/5C) are d-pad codes entered on the title screen:
 
-* "ORIGINAL GAME..." (0x8001818C)
-* "POWER UP!" (0x800181A0)
-* "DEBUG ENABLED" (0x800181AC) – unlocks the tuning menu below.
+| Message | Sequence |
+|---|---|
+| "ORIGINAL GAME..." | Right, Left, Up, Down, Up, Down, Up |
+| "POWER UP!" | Left, Up, Right, Up, Down, Right, Left |
+| "DEBUG ENABLED" | Down, Up, Down, Up, Right, Down, Left, Down, Up, Down |
+
+With debug enabled, pressing **R2** during a round opens the original
+*Debug Menu* (`fn_8002D460`, 0x800568BC = enabled flag): Up/Down select a
+parameter, Left/Right change it, L2 closes. Changing "Map number" warps to
+that round when the menu is closed (used by the tests to reach later
+rounds, e.g. round 100).
 
 ## Random numbers
 
