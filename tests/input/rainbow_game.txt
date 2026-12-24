@@ -1,0 +1,147 @@
+# Rainbow Islands gameplay comparison: menu -> Rainbow Islands, Start on the title
+# (Start also inserts a credit), then the game; phase 2 starts when the frontend
+# state (0x8005D448) switches to 0x12 (game start) and runs right / fires rainbows.
+# Phase 1: MENU1/boot-loader frame counter at 0x80041974 reaches 100.
+sync 80041974=64
+1983 start
+1993 -
+2183 start
+2193 -
+2433 right
+2439 -
+2533 cross
+2543 -
+6100 select
+6106 -
+6150 start
+6156 -
+# Phase 2: Rainbow Islands game start.
+sync 8005D448=00000012
+1000 right cross
+1010 right
+1060 square
+1066 -
+1120 right cross
+1130 right
+1180 square
+1186 -
+1240 right cross
+1250 right
+1300 square
+1306 -
+1360 right cross
+1370 right
+1420 square
+1426 -
+1480 right cross
+1490 right
+1540 square
+1546 -
+1600 right cross
+1610 right
+1660 square
+1666 -
+1720 right cross
+1730 right
+1780 square
+1786 -
+1840 right cross
+1850 right
+1900 square
+1906 -
+1960 right cross
+1970 right
+2020 square
+2026 -
+2080 right cross
+2090 right
+2140 square
+2146 -
+2200 right cross
+2210 right
+2260 square
+2266 -
+2320 right cross
+2330 right
+2380 square
+2386 -
+2440 right cross
+2450 right
+2500 square
+2506 -
+2560 right cross
+2570 right
+2620 square
+2626 -
+2680 right cross
+2690 right
+2740 square
+2746 -
+2800 right cross
+2810 right
+2860 square
+2866 -
+2920 right cross
+2930 right
+2980 square
+2986 -
+3040 right cross
+3050 right
+3100 square
+3106 -
+3160 right cross
+3170 right
+3220 square
+3226 -
+3280 right cross
+3290 right
+3340 square
+3346 -
+3400 right cross
+3410 right
+3460 square
+3466 -
+3520 right cross
+3530 right
+3580 square
+3586 -
+3640 right cross
+3650 right
+3700 square
+3706 -
+3760 right cross
+3770 right
+3820 square
+3826 -
+3880 right cross
+3890 right
+3940 square
+3946 -
+4000 right cross
+4010 right
+4060 square
+4066 -
+4120 right cross
+4130 right
+4180 square
+4186 -
+4240 right cross
+4250 right
+4300 square
+4306 -
+4360 right cross
+4370 right
+4420 square
+4426 -
+4480 right cross
+4490 right
+4540 square
+4546 -
+4600 right cross
+4610 right
+4660 square
+4666 -
+4720 right cross
+4730 right
+4780 square
+4786 -

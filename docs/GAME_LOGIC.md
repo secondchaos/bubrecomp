@@ -160,3 +160,31 @@ both players in the game it continues with the true ending
 "YOU ZAPPED TO ....." (0x800257AC) back to an earlier round. The tests reach
 both endings by setting these two variables 400 frames into round 100
 (`--poke "801767E4|=00001000@400" --poke "80055FE8=00000000@400"`).
+
+## Frame loop of a round
+
+`round_state` (and `demo_loop` for the attract demo) run one iteration per
+displayed frame, in this order:
+
+1. `frame_begin` (VSync), `frame_draw_sync`, `flip_buffer_index`,
+   `put_buffer_envs` – double buffering;
+2. `read_pads` – pressed/held words for both players (the demo replaces them
+   with recorded input via `demo_input`);
+3. `clear_ot`, `draw_playfield`, `draw_airflow_overlay`, `hud_update_scores`;
+4. game logic: `round_special_spawner`, `round_timers`, `item_timer_tick`,
+   `update_objects` (every object's own update function: players, enemies,
+   bubbles, items, projectiles), `hurry_monster_spawn`, `object_collisions`,
+   `bubble_chain_bonus`, …;
+5. `objects_to_sprites`, `round_scroll_in`, `debug_draw_collision_boxes`,
+   `draw_current_ot` (the GPU draws while the next iteration starts).
+
+All objects live in one linked list (`g_object_list`, 0x8017B440): +4 next
+object, +0xC type (0 = free), +0x18 update function; `spawn_object(x, y,
+type)` allocates one. Music is played with `music_play(tune, loops)` through
+libsnd (SsSeqOpen / SsSeqPlay on the tune table at 0x80059BE8).
+
+In the attract demo the instruction pages ("BASIC SKILL ...") are rendered
+by `demo_text` at loop counts 0, 250, 650, 900 and 1050: a `memset` of the
+20 KB text bitmap, text rendering and an upload. These frames are the
+heaviest of the demo – in the original the one at count 250 runs over the
+frame budget and costs a lag frame, which the recompilation reproduces.

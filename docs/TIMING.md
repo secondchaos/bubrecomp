@@ -53,7 +53,7 @@ every BIOS entry was measured with an instrumented reference (cycles spent
 in the kernel per A0/B0/C0 function and per interrupt source) and is charged
 by the HLE (`src/bios/bios_timing.h`); memcpy/memset/bzero are charged per
 byte from the cost of their ROM loops (uncached ROM code: 5 cycles per
-instruction).
+instruction: memcpy 37, memset/bzero 20 cycles per byte).
 
 **DMA halts.** Like the reference, the CPU is halted while a manual-mode
 transfer (OTC, CD-ROM) or a GPU block transfer (LoadImage) owns the bus;

@@ -51,15 +51,15 @@ release, verified by the SHA-1 checksums in `tools/known_disc.json`.
   tools that compare RAM and frames with the original game running in a
   reference emulator. Bubble Bobble's complete game state is identical to the
   reference for whole rounds of play (round 1, 2-player game, round-100 boss
-  fight, both endings); see [docs/TESTING.md](docs/TESTING.md).
+  fight, both endings, attract demo); see [docs/TESTING.md](docs/TESTING.md).
 
 ### Partially implemented
 
-* **Frame-exact timing in every scene.** In the attract demo the reference
-  drops one frame (CPU + GPU work slightly over the frame budget) that the
-  recompilation does not, after which the demo replay diverges. CPU timing is
-  a static per-block model and still has known approximations
-  ([docs/TIMING.md](docs/TIMING.md)).
+* **Frame-exact timing in every scene.** The verified scenes (rounds, attract
+  demo, endings, loading pauses) match the reference frame for frame, but CPU
+  timing is a static per-block model with known approximations
+  ([docs/TIMING.md](docs/TIMING.md)), so untested scenes may still differ by
+  single lag frames.
 * **Rainbow Islands verification.** It is playable and its title/attract
   sequence follows the reference within a few frames, but its gameplay has
   not been compared systematically.
@@ -69,7 +69,6 @@ release, verified by the SHA-1 checksums in `tools/known_disc.json`.
 ### Planned
 
 * Systematic reference comparison of Rainbow Islands gameplay.
-* Closing the remaining timing differences (attract demo).
 * More documentation of the game logic.
 
 ### Not yet investigated

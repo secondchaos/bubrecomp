@@ -49,8 +49,59 @@
 0x80041758 = { name = "lz_read_length_code", note = "decompressor: variable-length code for the copy length (9 = long form)" }
 0x8003F6E8 = { name = "find_4byte_tag", note = "scans a table in 4-byte steps for a 4-character tag" }
 
-# Psy-Q runtime libraries (identified by their debug strings / behaviour)
+# Frame loop of a round (round_state / demo loop call these in this order)
+0x8004018C = { name = "frame_begin", note = "VSync(0), latches the scroll position" }
+0x80040774 = { name = "frame_draw_sync", note = "DrawSync wrapper" }
+0x8004058C = { name = "flip_buffer_index", note = "toggles the double-buffer index 0x80178F20" }
+0x80040508 = { name = "put_buffer_envs", note = "PutDispEnv/PutDrawEnv of the current buffer" }
+0x8004080C = { name = "read_pads", note = "BIOS pad buffers -> pressed/held words 0x80178F14 (1P), 0x80178F18 (2P)" }
+0x80040D74 = { name = "clear_ot", note = "ClearOTag of the current ordering table (256 entries)" }
+0x80040E10 = { name = "current_ot", note = "address of the current buffer's ordering table" }
+0x80040DA0 = { name = "ot_add_prim", note = "AddPrim(ot + depth*4, prim)" }
+0x80040DE8 = { name = "draw_current_ot", note = "DrawOTag of the current ordering table" }
+0x80026D24 = { name = "draw_playfield", note = "adds the round's background sprite (scroll offset during the round transition)" }
+0x80027E8C = { name = "draw_airflow_overlay", note = "only when the debug option 'Display Airflows' is on" }
+0x8002A250 = { name = "hud_update_scores", note = "re-renders the 1UP/2UP scores into the HUD bitmap when they change" }
+0x800327C0 = { name = "round_special_spawner", note = "every 100 frames cycles through spawn checks for special objects (types 0x18/0x19 ...)" }
+0x80039A68 = { name = "round_timers", note = "music change timer, spawns the end-of-round objects (0x2C / 0x37) when the last enemy is gone" }
+0x80028AF8 = { name = "update_objects", note = "object list 0x8017B440: calls each object's update function (+0x18), animates it, frees dead objects" }
+0x80028C6C = { name = "free_object" }
+0x800289B4 = { name = "spawn_object", note = "spawn_object(x, y, type) -> object" }
+0x8002DCB0 = { name = "get_player", note = "1 = Bub, 2 = Bob; NULL when the player is not in the game" }
+0x80037A20 = { name = "hurry_monster_spawn", note = "probably the 'hurry up' monster: spawns object 0x59 on the side away from each player" }
+0x80029350 = { name = "object_collisions", note = "bounding boxes at object +0x60..+0x66" }
+0x8003DB20 = { name = "bubble_chain_bonus", note = "probably the bonus for bursting several bubbles at once (spawns score object 0x6E)" }
+0x80028CCC = { name = "objects_to_sprites", note = "builds the sprite primitives of all objects for the ordering table" }
+0x8002D248 = { name = "round_scroll_in", note = "vertical scroll of the transition into the next round (0x8016826C), sets game flag 0x80 near the end" }
+0x80026EB0 = { name = "debug_round_step", note = "debug enabled: d-pad changes the round (Map number) directly" }
+0x80026FBC = { name = "load_round", note = "sets up round n" }
+
+# Text and graphics helpers
+0x8002CFE8 = { name = "draw_text_bitmap", note = "renders a string with the game font into a 16-bit bitmap buffer" }
+0x8002AF14 = { name = "format_number", note = "format_number(dest, value, digits, padding)" }
+0x80040A9C = { name = "make_bitmap_sprite", note = "fills a textured sprite primitive for a bitmap uploaded to VRAM" }
+0x80045E20 = { name = "GetClut", note = "libgpu" }
+0x80043868 = { name = "DrawPrim", note = "libgpu: waits for the GPU, then sends one primitive" }
 0x80042150 = { name = "VSync", note = "libetc" }
+
+# Music (libsnd, identified by their arguments)
+0x8003F968 = { name = "music_play", note = "music_play(tune, loops): SsSeqOpen of the tune table 0x80059BE8 entry, volumes, SsSeqPlay" }
+0x8003FA54 = { name = "music_stop", note = "SsSeqStop + SsSeqClose of the current tune" }
+0x80047EC4 = { name = "SsSeqOpen", note = "libsnd" }
+0x8004B9F0 = { name = "SsSeqPlay", note = "libsnd" }
+0x8004BC64 = { name = "SsSeqSetVol", note = "libsnd" }
+0x8004661C = { name = "SsSetMVol", note = "libsnd" }
+0x8004BE80 = { name = "SsSeqStop", note = "libsnd" }
+0x8004A280 = { name = "SsSeqClose", note = "libsnd" }
+
+# Attract demo
+0x80024544 = { name = "demo_state", note = "attract demo: sets up the demo round and runs demo_loop" }
+0x80024C78 = { name = "demo_loop", note = "round frame loop with recorded inputs; text pages at loop counts 0/250/650/900/1050" }
+0x80024E90 = { name = "demo_input", note = "next recorded pad word for one player" }
+0x80024F20 = { name = "demo_text", note = "renders the 'BASIC SKILL ...' instruction pages and draws them with DrawPrim" }
+0x8002478C = { name = "demo_end_state" }
+
+# Psy-Q runtime libraries (identified by their debug strings / behaviour)
 0x80042298 = { name = "v_wait", note = "libetc VSync helper (prints 'VSync: timeout')" }
 0x80042EC4 = { name = "ResetGraph", note = "libgpu" }
 0x80043134 = { name = "SetGraphDebug", note = "libgpu" }
@@ -70,6 +121,10 @@
 0x80055028 = { name = "CD_init", note = "libcd low level" }
 
 [data]
+0x80176B10 = { name = "g_bub_score" }
+0x80176AE0 = { name = "g_bob_score" }
+0x8017B440 = { name = "g_object_list", note = "head of the linked object list (+4 next, +0xC type, +0x18 update function)" }
+0x80178F18 = { name = "g_pad2_pressed", size = 2 }
 0x80178E24 = { name = "g_state_fn", note = "current state function; main loop: while (!quit) (*g_state_fn)()" }
 0x80178F14 = { name = "g_pad_pressed", size = 2, note = "newly pressed buttons (big-endian pad word, see GAME_LOGIC.md)" }
 0x80055F3C = { name = "code_original_game", note = "title code sequence, 0xFFFF terminated" }

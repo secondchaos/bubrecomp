@@ -47,8 +47,8 @@ inline uint32_t call_cost(uint32_t table, uint32_t fn, uint32_t a0, uint32_t a1,
     if (table == 0xA0) {
         switch (fn) {
             case 0x2A: return a0 ? 80 + 37 * n(a2) : 40;   // memcpy: 6-insn byte loop with a load
-            case 0x2B: return a0 ? 80 + 15 * n(a2) : 40;   // memset: 3-insn byte loop
-            case 0x28: return a0 ? 80 + 15 * n(a1) : 40;   // bzero
+            case 0x2B: return a0 ? 80 + 20 * n(a2) : 40;   // memset: 4-insn byte loop
+            case 0x28: return a0 ? 80 + 20 * n(a1) : 40;   // bzero: 4-insn byte loop
             case 0x13: return 92;      // setjmp
             case 0x18: return 222;
             case 0x1B: return 1904;
