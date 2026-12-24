@@ -15,6 +15,9 @@ public:
     virtual void dma_from_device(uint32_t* words, uint32_t count) {
         for (uint32_t i = 0; i < count; i++) words[i] = 0;
     }
+    // Block (sync mode 1) transfers only move a block when the device asserts
+    // its DMA request; a channel waits otherwise and resumes on Dma::kick().
+    virtual bool dma_block_ready(bool to_device, uint32_t words) { (void)to_device; (void)words; return true; }
     // Estimated CPU cycles the transfer of `count` words occupies the bus.
     virtual int64_t dma_cycles(uint32_t count, bool to_device) { (void)to_device; return count; }
 };
@@ -28,7 +31,11 @@ public:
     void attach(int channel, DmaPort* port) { ports_[channel] = port; }
 
     uint32_t read(uint32_t offset);
-    void write(uint32_t offset, uint32_t v);
+    // `mask` selects the byte lanes written (sub-word stores).
+    void write(uint32_t offset, uint32_t v, uint32_t mask = 0xFFFFFFFFu);
+
+    // A device signals that its DMA request line may have become active.
+    void kick(int channel);
 
     // Completion of a running transfer (scheduled event).
     void complete(int channel);
@@ -40,8 +47,11 @@ private:
     struct Regs {
         uint32_t madr = 0, bcr = 0, chcr = 0;
         int64_t done_at = -1;   // cycle at which a running transfer completes
+        bool waiting = false;   // block transfer paused until the device requests data
+        int64_t cost = 0;       // accumulated bus time of the running transfer
     };
     void try_start(int ch);
+    void sync_channel(int ch);   // completes a transfer whose time has passed
     void run(int ch);
     void update_master_irq(bool edge_from_channel);
     void reschedule();

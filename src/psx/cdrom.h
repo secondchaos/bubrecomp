@@ -37,6 +37,9 @@ public:
     bool pop_audio(int16_t& l, int16_t& r);
     size_t audio_queued() const { return audio_.size(); }
 
+    // statistics
+    uint64_t stat_sectors_ = 0, stat_dropped_ = 0, stat_int1_ = 0, stat_xa_ = 0;
+
 private:
     struct Response {
         uint8_t irq = 0;

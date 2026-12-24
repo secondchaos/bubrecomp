@@ -300,6 +300,7 @@ void Gpu::begin_vram_write(const uint32_t* w) {
     xfer_h_ = (int)((((w[2] >> 16) & 0xFFFF) - 1) & 0x1FF) + 1;
     xfer_i_ = 0;
     xfer_ = Xfer::ToVram;
+    LOG_TRACE("gpu", "@%lld vram write %d,%d %dx%d", (long long)m_.cpu.cycles, xfer_x_, xfer_y_, xfer_w_, xfer_h_);
 }
 
 void Gpu::begin_vram_read(const uint32_t* w) {

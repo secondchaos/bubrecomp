@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "core/log.h"
+
 namespace psx {
 
 namespace {
@@ -31,7 +33,7 @@ uint32_t Mdec::read(uint32_t off) {
     if (off == 0) return read_data();
     uint32_t s = 0;
     if (out_.empty()) s |= 1u << 31;
-    if (state_ != State::Idle || !out_.empty()) s |= 1u << 29;
+    if (state_ != State::Idle) s |= 1u << 29;
     if (enable_in_ && state_ != State::Idle) s |= 1u << 28;
     if (enable_out_ && !out_.empty()) s |= 1u << 27;
     s |= (uint32_t)depth_ << 25;
@@ -62,6 +64,7 @@ uint32_t Mdec::read_data() {
 void Mdec::write_param(uint32_t v) {
     if (state_ == State::Idle) {
         command_ = v;
+        LOG_DEBUG("mdec", "command %08X (out fifo %zu words) @%lld", v, out_.size(), (long long)(now_ ? now_() : 0));
         switch (v >> 29) {
             case 1:
                 state_ = State::Decode;
@@ -69,6 +72,7 @@ void Mdec::write_param(uint32_t v) {
                 signed_ = (v >> 26) & 1;
                 bit15_ = (v >> 25) & 1;
                 remaining_ = (int)(v & 0xFFFF);
+                mb_count_ = 0;
                 in_.clear();
                 in_pos_ = 0;
                 break;
@@ -93,8 +97,13 @@ void Mdec::write_param(uint32_t v) {
     in_.push_back((uint16_t)(v >> 16));
     remaining_--;
     if (state_ == State::Decode) {
+        const size_t before = out_.size();
         decode_macroblocks();
-        if (remaining_ <= 0) state_ = State::Idle;
+        if (out_.size() != before && on_output) on_output();
+        if (remaining_ <= 0) {
+            LOG_DEBUG("mdec", "decode done: %d macroblocks, %zu halfwords left, out=%zu", mb_count_, in_.size() - in_pos_, out_.size());
+            state_ = State::Idle;
+        }
         return;
     }
     if (remaining_ > 0) return;
@@ -220,6 +229,7 @@ void Mdec::decode_macroblocks() {
             in_pos_ = save;
             break;
         }
+        mb_count_++;
         yuv_to_rgb(0, 0, cr, cb, yb[0]);
         yuv_to_rgb(8, 0, cr, cb, yb[1]);
         yuv_to_rgb(0, 8, cr, cb, yb[2]);

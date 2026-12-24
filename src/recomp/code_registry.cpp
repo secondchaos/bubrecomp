@@ -273,6 +273,7 @@ void trace_block(Cpu& c, uint32_t addr) {
     block_hist()[addr]++;
     g_ring[g_ring_pos++ & 63] = addr;
 }
+void reset_block_trace() { block_hist().clear(); }
 void dump_block_trace(const CodeRegistry& reg) {
     std::vector<std::pair<uint32_t, uint64_t>> v(block_hist().begin(), block_hist().end());
     std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second > b.second; });
@@ -290,5 +291,6 @@ void dump_block_trace(const CodeRegistry& reg) {
 #else
 namespace psx {
 void dump_block_trace(const CodeRegistry&) {}
+void reset_block_trace() {}
 }  // namespace psx
 #endif

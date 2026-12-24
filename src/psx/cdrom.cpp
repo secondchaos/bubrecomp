@@ -178,6 +178,7 @@ void Cdrom::deliver_next_response() {
     pending_.pop_front();
     response_.assign(r.bytes.begin(), r.bytes.end());
     irq_flag_ = r.irq;
+    if (r.irq == 1) stat_int1_++;
     LOG_DEBUG("cdrom", "INT%d response (%zu bytes) enable=%02X", r.irq, r.bytes.size(), irq_enable_);
     if (r.irq == 3 || r.irq == 5) busy_ = false;
     raise_if_enabled();
@@ -389,7 +390,7 @@ void Cdrom::read_one_sector() {
     const uint8_t file = raw[16], chan = raw[17], submode = raw[18];
     // XA-ADPCM audio sectors are routed to the SPU, never to the CPU
     if ((mode_ & MODE_XA_ADPCM) && (submode & 0x04) && (submode & 0x20)) {
-        if (!(mode_ & MODE_XA_FILTER) || (file == file_filter_ && chan == chan_filter_)) decode_xa(raw);
+        if (!(mode_ & MODE_XA_FILTER) || (file == file_filter_ && chan == chan_filter_)) { decode_xa(raw); stat_xa_++; }
         return;
     }
     if ((mode_ & MODE_XA_FILTER) && (mode_ & MODE_XA_ADPCM) && (submode & 0x04)) return;
@@ -400,7 +401,9 @@ void Cdrom::read_one_sector() {
     std::deque<Response> keep;
     for (auto& r : pending_)
         if (r.irq != 1) keep.push_back(std::move(r));
+        else stat_dropped_++;
     pending_.swap(keep);
+    stat_sectors_++;
     queue_response(1, {stat()}, 0);
 }
 

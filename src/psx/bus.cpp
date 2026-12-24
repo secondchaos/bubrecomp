@@ -62,16 +62,11 @@ void io_write(Machine& m, uint32_t p, uint32_t v, Width w) {
     if (off == 0x70) { m.irq.write_stat(v); return; }
     if (off == 0x74) { m.irq.write_mask(v); return; }
     if (off >= 0x80 && off < 0x100) {
-        if (w != Width::B32) {
-            // sub-word DMA writes: merge into the register
-            const uint32_t reg = off & ~3u;
-            const uint32_t shift = (p & 3) * 8;
-            const uint32_t mask = (w == Width::B8 ? 0xFFu : 0xFFFFu) << shift;
-            v = (m.dma.read(reg) & ~mask) | ((v << shift) & mask);
-            m.dma.write(reg, v);
-            return;
-        }
-        m.dma.write(off, v);
+        // sub-word writes only affect their own byte lanes
+        const uint32_t reg = off & ~3u;
+        const uint32_t shift = (p & 3) * 8;
+        const uint32_t mask = w == Width::B32 ? 0xFFFFFFFFu : ((w == Width::B8 ? 0xFFu : 0xFFFFu) << shift);
+        m.dma.write(reg, (v << shift) & mask, mask);
         return;
     }
     if (off >= 0x100 && off < 0x130) { m.timers.write(off & ~3u, v); return; }

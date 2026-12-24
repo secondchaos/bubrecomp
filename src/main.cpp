@@ -72,7 +72,16 @@ int main(int argc, char** argv) {
                 host.dump_frames.insert(std::stoull(l.substr(p, q - p)));
                 p = q == std::string::npos ? l.size() : q + 1;
             }
+        } else if (a == "--dump-vram") {
+            std::string l = next();
+            size_t p = 0;
+            while (p < l.size()) {
+                size_t q = l.find(',', p);
+                host.dump_vram.insert(std::stoull(l.substr(p, q - p)));
+                p = q == std::string::npos ? l.size() : q + 1;
+            }
         } else if (a == "--dump-every") host.dump_every = std::stoull(next());
+        else if (a == "--trace-from") host.trace_from = std::stoull(next());
         else if (a == "--out") host.out_dir = next();
         else if (a == "--wav") host.wav_path = next();
         else if (a == "--input") {

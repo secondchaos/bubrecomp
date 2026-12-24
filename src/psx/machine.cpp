@@ -26,6 +26,8 @@ Machine::Machine(Host* h)
     cpu.r[29] = 0x801FFF00;
 
     irq.on_change = [this] { update_irq_line(); };
+    if (logx::level() <= logx::Level::Trace)
+        irq.trace = [this](uint32_t b) { LOG_TRACE("irq", "@%lld raise %03X (sr=%08X)", (long long)cpu.cycles, b, cpu.sr); };
 
     scheduler.set_handler(EventId::VideoLine, [this](int64_t) { gpu.on_line_event(); });
     scheduler.set_handler(EventId::Timer0, [this](int64_t) { timers.on_event(0); });
@@ -43,6 +45,8 @@ Machine::Machine(Host* h)
     dma.attach(Dma::Cdrom, &cdrom);
     dma.attach(Dma::Spu, &spu);
 
+    mdec.on_output = [this] { dma.kick(Dma::MdecOut); };
+    mdec.now_ = [this] { return cpu.cycles; };
     spu.sink = [this](const int16_t* f, size_t n) { if (host) host->audio(f, n); };
 
     cpu.next_event = scheduler.next();
@@ -60,6 +64,11 @@ void Machine::update_irq_line() {
 
 void Machine::on_vblank() {
     vblank_count++;
+    if (logx::level() <= logx::Level::Debug && vblank_count % 50 == 0)
+        LOG_DEBUG("stats", "frame %llu: cd sectors=%llu int1=%llu dropped=%llu xa=%llu",
+                  (unsigned long long)vblank_count, (unsigned long long)cdrom.stat_sectors_,
+                  (unsigned long long)cdrom.stat_int1_, (unsigned long long)cdrom.stat_dropped_,
+                  (unsigned long long)cdrom.stat_xa_);
     if (host) {
         PadState p1, p2;
         host->poll_pads(p1, p2);

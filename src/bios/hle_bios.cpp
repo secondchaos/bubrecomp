@@ -71,6 +71,16 @@ void HleBios::call_vector(Cpu& c, uint32_t vector) {
     return c0(c, fn);
 }
 
+void HleBios::guest_putchar(char ch) {
+    if (ch == '\n' || ch == '\r') {
+        if (!tty_line_.empty()) LOG_INFO("guest", "%s", tty_line_.c_str());
+        tty_line_.clear();
+        return;
+    }
+    tty_line_ += ch;
+    if (tty_line_.size() > 200) guest_putchar('\n');
+}
+
 void HleBios::unimplemented(char table, uint32_t fn) {
     const uint32_t key = ((uint32_t)table << 16) | fn;
     if (warned_.insert(key).second) LOG_WARN("bios", "unimplemented BIOS function %c0:%02X", table, fn);
@@ -272,12 +282,12 @@ void HleBios::a0(Cpu& c, uint32_t fn) {
         case 0x39: init_heap(a0r, a1r); break;
         case 0x3F: {   // printf
             const std::string s = format_printf(c, a0r, 1);
-            LOG_INFO("guest", "%s", s.c_str());
+            for (char ch : s) guest_putchar(ch);
             v0 = (uint32_t)s.size();
             break;
         }
         case 0x3E: LOG_INFO("guest", "%s", guest_string(a0r).c_str()); break;   // puts
-        case 0x3C: break;   // putchar
+        case 0x3C: guest_putchar((char)a0r); break;   // putchar
         case 0x43: exec(c, a0r, a1r, a2r); break;
         case 0x44: break;   // FlushCache
         case 0x49: m_.gpu.write_gp0(a0r); v0 = 1; break;   // GPU_cw
@@ -345,15 +355,12 @@ void HleBios::b0(Cpu& c, uint32_t fn) {
             break;
         }
         case 0x35: {   // FileWrite(fd, src, len): stdout only
-            if (a0r == 1) {
-                std::string s;
-                for (uint32_t i = 0; i < a2r; i++) s += (char)ld8(c, a1r + i);
-                LOG_INFO("guest", "%s", s.c_str());
-            }
+            if (a0r == 1)
+                for (uint32_t i = 0; i < a2r; i++) guest_putchar((char)ld8(c, a1r + i));
             v0 = a2r;
             break;
         }
-        case 0x3D: v0 = 1; break;   // std_out_putchar
+        case 0x3D: guest_putchar((char)a0r); v0 = 1; break;   // std_out_putchar
         case 0x3F: LOG_INFO("guest", "%s", guest_string(a0r).c_str()); break;   // std_out_puts
         case 0x56: v0 = 0x80000000u | kC0Table; break;   // GetC0Table
         case 0x57: v0 = 0x80000000u | kB0Table; break;   // GetB0Table
@@ -571,6 +578,7 @@ void HleBios::run_irq_chains(Cpu& c) {
 void HleBios::take_interrupt(Cpu& c) {
     if (in_exception_) return;
     in_exception_ = true;
+    LOG_TRACE("irq", "@%lld take interrupt stat=%03X mask=%03X", (long long)c.cycles, m_.irq.stat(), m_.irq.mask());
     uint32_t saved_r[32];
     std::memcpy(saved_r, c.r, sizeof saved_r);
     const uint32_t saved_hi = c.hi, saved_lo = c.lo, saved_sr = c.sr, saved_pc = c.pc;

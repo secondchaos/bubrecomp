@@ -36,12 +36,24 @@ bool write_bmp(const std::string& path, int w, int h, const uint32_t* px) {
 }
 
 void HeadlessHost::frame(psx::Machine& m) {
+    if (trace_from && frame_ == trace_from) psx::reset_block_trace();
     if (dump_frames.count(frame_) || (dump_every && frame_ % dump_every == 0)) {
         psx::DisplayFrame df;
         m.gpu.capture_display(df);
         char name[64];
         std::snprintf(name, sizeof name, "/f%06llu.bmp", (unsigned long long)frame_);
         if (df.width > 0 && df.height > 0) write_bmp(out_dir + name, df.width, df.height, df.pixels.data());
+    }
+    if (dump_vram.count(frame_)) {
+        std::vector<uint32_t> px(1024 * 512);
+        const uint16_t* v = m.gpu.vram();
+        for (int i = 0; i < 1024 * 512; i++) {
+            const uint32_t r = (v[i] & 0x1F) << 3, g = ((v[i] >> 5) & 0x1F) << 3, b = ((v[i] >> 10) & 0x1F) << 3;
+            px[i] = (r << 16) | (g << 8) | b;
+        }
+        char name[64];
+        std::snprintf(name, sizeof name, "/vram%06llu.bmp", (unsigned long long)frame_);
+        write_bmp(out_dir + name, 1024, 512, px.data());
     }
     frame_++;
 }

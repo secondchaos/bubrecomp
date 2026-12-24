@@ -46,5 +46,6 @@ void interpret(Cpu& c, uint32_t pc);
 
 // Prints the hottest basic blocks (only with PSX_TRACE_BLOCKS).
 void dump_block_trace(const CodeRegistry& reg);
+void reset_block_trace();
 
 }  // namespace psx

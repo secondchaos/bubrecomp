@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <vector>
 
 #include "psx/dma.h"
@@ -27,9 +28,21 @@ public:
     public:
         explicit OutPort(Mdec& m) : m_(m) {}
         void dma_from_device(uint32_t* w, uint32_t n) override { for (uint32_t i = 0; i < n; i++) w[i] = m_.read_data(); }
+        bool dma_block_ready(bool, uint32_t n) override { return m_.out_.size() >= n; }
+        // The MDEC needs ~448 cycles per 8x8 block (6 blocks per colour
+        // macroblock); output words therefore arrive at this rate.
+        int64_t dma_cycles(uint32_t n, bool) override {
+            const int words_per_mb = m_.depth_ == 2 ? 192 : m_.depth_ == 3 ? 128 : 16;
+            const int cycles_per_mb = m_.depth_ >= 2 ? 448 * 6 : 448;
+            return (int64_t)n * cycles_per_mb / words_per_mb;
+        }
     private:
         Mdec& m_;
     };
+    // Called when decoded output became available (DMA1 request).
+    std::function<void()> on_output;
+    std::function<int64_t()> now_;   // current CPU cycle (diagnostics)
+
     InPort in_port{*this};
     OutPort out_port{*this};
 
@@ -55,6 +68,7 @@ private:
     int depth_ = 0;               // 0=4bit 1=8bit 2=24bit 3=15bit
     bool signed_ = false, bit15_ = false;
     int current_block_ = 4;
+    int mb_count_ = 0;
     uint32_t pix_[256]{};         // 16x16 RGB888 macroblock
 };
 

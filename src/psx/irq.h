@@ -24,8 +24,10 @@ class InterruptController {
 public:
     // Called whenever the pending state may have changed.
     std::function<void()> on_change;
+    std::function<void(uint32_t)> trace;   // optional diagnostics hook
 
     void raise(uint32_t bits) {
+        if (trace) trace(bits);
         stat_ |= bits;
         if (on_change) on_change();
     }

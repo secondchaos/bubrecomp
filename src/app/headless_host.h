@@ -16,7 +16,9 @@ class HeadlessHost : public psx::Host {
 public:
     uint64_t max_frames = 600;
     std::set<uint64_t> dump_frames;
+    std::set<uint64_t> dump_vram;
     uint64_t dump_every = 0;
+    uint64_t trace_from = 0;
     std::string out_dir = ".";
     std::string wav_path;
     InputScript script;

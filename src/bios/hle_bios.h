@@ -80,6 +80,7 @@ private:
     void b0(Cpu& c, uint32_t fn);
     void c0(Cpu& c, uint32_t fn);
     void unimplemented(char table, uint32_t fn);
+    void guest_putchar(char ch);
 
     // events
     struct Event {
@@ -122,6 +123,7 @@ private:
     uint64_t exec_count_ = 0;
     std::string last_exec_;
     std::set<uint32_t> warned_;
+    std::string tty_line_;
 };
 
 }  // namespace psx
