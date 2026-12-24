@@ -1,0 +1,72 @@
+# ---- Proprietary game data: NEVER commit -------------------------------
+# disc images
+*.bin
+*.BIN
+*.cue
+*.CUE
+*.iso
+*.ISO
+*.img
+*.chd
+*.ccd
+*.sub
+*.mdf
+*.mds
+*.ecm
+*.pbp
+iso/
+# files extracted from the disc and everything derived from them
+extracted/
+assets/
+# PS-X executables and raw game files
+*.EXE
+*.exe
+SLES_*
+SCES_*
+*.STR
+*.TIM
+*.VB
+*.VH
+*.SEP
+*.SEQ
+*.MAP
+*.TPC
+*.PCG
+*.AM
+*.REC
+*.PC
+# generated code produced from the original executable (contains the
+# translated game program and its embedded data)
+generated/
+# reverse-engineering databases (contain disassembly of the original)
+analysis/ghidra/
+*.gpr
+*.rep/
+# memory cards / save states / recordings
+*.mcd
+*.mcr
+*.sav
+*.state
+recordings/
+screenshots/
+
+# ---- Build output ----------------------------------------------------------
+build/
+build-*/
+cmake-build-*/
+out/
+*.o
+*.a
+*.so
+compile_commands.json
+
+# ---- Tools / editors -------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+.cache/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
