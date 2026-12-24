@@ -41,6 +41,9 @@ std::string default_disc() {
         std::string line;
         if (in && std::getline(in, line) && fs::exists(line)) return line;
     }
+#ifdef BB_DEFAULT_DISC
+    if (fs::exists(BB_DEFAULT_DISC)) return BB_DEFAULT_DISC;   // disc used when building
+#endif
     for (const char* d : {".", "iso", ".."}) {
         std::error_code ec;
         for (auto& e : fs::directory_iterator(d, ec))

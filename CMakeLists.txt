@@ -85,6 +85,20 @@ add_executable(bubblebobble
 )
 target_include_directories(bubblebobble PRIVATE src)
 target_link_libraries(bubblebobble PRIVATE bbgen psxrt PkgConfig::SDL2 OpenGL::GL pthread)
+# The disc the code was generated from is the default disc of the binary.
+set(BB_DEFAULT_DISC "")
+if(EXISTS ${BB_GEN_DIR}/disc.txt)
+  file(STRINGS ${BB_GEN_DIR}/disc.txt BB_DEFAULT_DISC LIMIT_COUNT 1)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BB_GEN_DIR}/disc.txt)
+endif()
+target_compile_definitions(bubblebobble PRIVATE BB_DEFAULT_DISC="${BB_DEFAULT_DISC}")
+
+# Local installation (the binary contains code translated from your disc:
+# for personal use only, never redistribute it).
+include(GNUInstallDirs)
+install(TARGETS bubblebobble RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES packaging/bubblebobble-recomp.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES packaging/bubblebobble-recomp.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 target_compile_options(bubblebobble PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # ---------------------------------------------------------------------------

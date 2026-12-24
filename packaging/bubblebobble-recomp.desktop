@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bubble Bobble (PS1 recompilation)
+Comment=Native recompilation of Bubble Bobble also featuring Rainbow Islands (built from your own disc)
+Exec=bubblebobble
+Icon=bubblebobble-recomp
+Terminal=false
+Categories=Game;ArcadeGame;

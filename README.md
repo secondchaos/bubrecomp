@@ -73,6 +73,19 @@ CD audio), so keep the `.cue/.bin` files where they are, or set
 Options: `--fullscreen`, `--windowed`, `--config FILE`, `--log FILE`,
 `--debug`, `--headless` (testing, see `--help`).
 
+### Installing (optional)
+
+```bash
+cmake --install build --prefix ~/.local
+```
+
+installs `bubblebobble` to `~/.local/bin` plus a desktop entry and an icon,
+so the game appears in the application menu. The installed binary uses the
+disc image it was built from (or `[game] disc=` / `--disc`).
+
+The binary contains code translated from your disc. It is for your own use
+only – do not redistribute builds, `generated/` or `extracted/`.
+
 ## Controls
 
 | Keyboard (player 1) | Keyboard (player 2) | PlayStation | Function in Bubble Bobble |
