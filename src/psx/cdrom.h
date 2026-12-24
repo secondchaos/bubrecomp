@@ -28,7 +28,8 @@ public:
 
     // DmaPort (channel 3: CD -> RAM)
     void dma_from_device(uint32_t* words, uint32_t count) override;
-    int64_t dma_cycles(uint32_t count, bool) override { return (int64_t)count * 6; }
+    // bus time per word like the reference (1 + 8)
+    int64_t dma_cycles(uint32_t count, bool) override { return (int64_t)count * 9; }
 
     void on_command_event();   // EventId::Cdrom
     void on_drive_event();     // EventId::CdromRead
@@ -44,6 +45,7 @@ private:
     struct Response {
         uint8_t irq = 0;
         std::vector<uint8_t> bytes;
+        int64_t at = 0;   // earliest delivery time
     };
 
     void execute_command(uint8_t cmd);
@@ -74,7 +76,6 @@ private:
     uint8_t irq_enable_ = 0x1F;   // the BIOS leaves all CD interrupts enabled after boot
     uint8_t irq_flag_ = 0;
     std::deque<Response> pending_;     // responses waiting for delivery
-    int64_t response_ready_at_ = 0;    // earliest delivery of pending_.front()
     bool busy_ = false;                // command being processed
 
     uint8_t mode_ = 0;
@@ -83,6 +84,7 @@ private:
     bool adpcm_muted_ = false;
     bool motor_on_ = true;
     bool paused_ = false;   // drive paused (resuming costs extra time)
+    bool standby_ = false;  // holding after SeekL, hovering a few sectors around pos_
     bool shell_open_ = false;
     int seek_target_ = 0;              // LBA from Setloc
     bool setloc_pending_ = false;

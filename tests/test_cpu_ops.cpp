@@ -175,3 +175,23 @@ TEST(sio_digital_pad_protocol) {
     CHECK_EQ(s.read(0x0) & 0xFF, 0xFFu);
     CHECK_EQ(s.read(0x4) & 0x80, 0u);
 }
+
+TEST(timer_survives_late_event) {
+    // A timer event that runs more than a period late (the CPU was halted by
+    // a long DMA) must keep the counter periodic: it once stopped timer 2 and
+    // with it the music sequencer.
+    Fixture f;
+    Timers& t = f.m.timers;
+    t.write(0x128, 0x89D0);              // timer 2 target
+    t.write(0x124, 0x0258);              // sysclk/8, IRQ on target, repeat, reset at target
+    f.c.cycles += 0x89D0 * 8 * 3 + 12345; // three periods without servicing
+    t.on_event(2);
+    CHECK(t.read(0x120) < 0x89D0);
+    // the next deadline lies within one period (it used to overflow to "never")
+    const int64_t next = f.m.scheduler.deadline(EventId::Timer2);
+    CHECK(next > f.c.cycles && next <= f.c.cycles + 0x89D1 * 8);
+    f.m.irq.write_stat(0);
+    f.c.cycles = next;
+    t.on_event(2);
+    CHECK((f.m.irq.stat() & irq::TMR2) != 0);
+}

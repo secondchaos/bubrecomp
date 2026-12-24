@@ -67,6 +67,15 @@ struct Cpu {
         }
         return cost;
     }
+    // Marks code lines as cached by code that is not recompiled (the BIOS
+    // kernel), evicting whatever the game had there.
+    void icache_occupy(const uint32_t* lines, int n) {
+        for (int i = 0; i < n; i++) {
+            const uint32_t idx = (lines[i] >> 4) & 0xFF;
+            icache_tag[idx] = lines[i] & ~0xFu;
+            icache_from[idx] = 0;
+        }
+    }
     Cpu() { icache_flush(); }
 
     uint32_t mfc0(int reg) const;

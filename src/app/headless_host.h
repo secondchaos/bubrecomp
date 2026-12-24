@@ -2,6 +2,8 @@
 // tests and frame dumps (frames are written as BMP files).
 #pragma once
 
+#include <cmath>
+
 #include <cstdio>
 #include <set>
 #include <string>
@@ -37,6 +39,11 @@ public:
     uint64_t ram_every = 0;
     std::string out_dir = ".";
     std::string wav_path;
+    // audio level measured from this relative frame on (--expect-audio-from)
+    int64_t audio_from = -1;
+    double audio_sum_sq = 0;
+    uint64_t audio_samples = 0;
+    double audio_rms() const { return audio_samples ? std::sqrt(audio_sum_sq / (double)audio_samples) : 0.0; }
     InputScript script;
 
     void frame(psx::Machine& m) override;

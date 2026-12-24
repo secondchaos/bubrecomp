@@ -187,4 +187,5 @@ In the attract demo the instruction pages ("BASIC SKILL ...") are rendered
 by `demo_text` at loop counts 0, 250, 650, 900 and 1050: a `memset` of the
 20 KB text bitmap, text rendering and an upload. These frames are the
 heaviest of the demo – in the original the one at count 250 runs over the
-frame budget and costs a lag frame, which the recompilation reproduces.
+frame budget and costs a lag frame (the recompilation is ≈2 % faster there
+and does not drop it yet, see TESTING.md).

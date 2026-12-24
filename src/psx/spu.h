@@ -23,7 +23,8 @@ public:
 
     void dma_to_device(const uint32_t* words, uint32_t count) override;
     void dma_from_device(uint32_t* words, uint32_t count) override;
-    int64_t dma_cycles(uint32_t count, bool) override { return (int64_t)count * 4; }
+    // bus time per word like the reference (1 + 47 cycles of SPU bus overhead)
+    int64_t dma_cycles(uint32_t count, bool) override { return (int64_t)count * 48; }
 
     // Generates samples up to the current CPU time (EventId::Spu).
     void on_event();

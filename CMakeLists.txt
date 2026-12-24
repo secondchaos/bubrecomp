@@ -107,6 +107,11 @@ add_executable(bb_tests tests/test_main.cpp tests/test_gte.cpp tests/test_cpu_op
 target_include_directories(bb_tests PRIVATE src tests)
 target_link_libraries(bb_tests PRIVATE psxrt)
 add_test(NAME unit COMMAND bb_tests)
+# Needs the disc: plays round 1 and checks that the music is playing.
+add_test(NAME round1_music
+         COMMAND bubblebobble --headless --frames 4700 --input ${CMAKE_SOURCE_DIR}/tests/input/round1_full.txt
+                 --sync 00009010=00BC6147 --expect-audio-from 300 --out ${CMAKE_BINARY_DIR}/test_out
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME recompiler_timing COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_recompile_timing.py)
 # Needs the disc recorded by tools/prepare.py: boots through the intro and the
 # menu into Bubble Bobble.

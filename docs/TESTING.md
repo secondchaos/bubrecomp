@@ -74,7 +74,7 @@ frames) and screenshots are compared.
 | Later rounds via the game's debug menu | warp with "Map number" (`tests/input/round100_boss.txt`) | round 100 boss fight: game RAM identical to the reference for 2400 frames after the warp (until the continue countdown ends) | ✔ verified | `refcompare.py --script tests/input/round100_boss.txt --sync 00009010=83501312`; ending not reached by script |
 | Loading pauses (decompression) | round start, game over → title | same length as the reference (14/14, 7/7, 2/2, 54/55 frames) | ✔ verified | see TIMING.md (CPU / BIOS cost model) |
 | High score name entry | best-5 scores poked to 0, game over, Right/Left + Cross | "ENTER 1UP INITIALS !", letters change with Left/Right, Cross confirms ("CBE"), table and "today's record" screens follow | ✔ functional | |
-| Attract demo | `tests/input/attract_demo.txt` (sync after the demo round has loaded) | game RAM identical to the reference over 358 snapshots (≈7000 frames: demo, title, following demo cycles), worst frame 0.00 % pixels; lag frames at 403 and 804 in both | ✔ verified | needed the BIOS memset/bzero cost of 20 cycles/byte (4-instruction ROM loop) |
+| Attract demo | `tests/input/attract_demo.txt` (sync after the demo round has loaded) | game RAM identical to the reference for the first 400 frames | ◐ | the reference drops a frame at demo frame 403 (its CPU + GPU work is ≈2 % larger in that heavy frame) that we do not; afterwards the demo replay diverges |
 | Continue screen | after losing all lives | "CONTINUE" counter shown | ✔ functional | |
 | Options screen | credits, mono/stereo, sound test | shown and navigable | ✔ functional | |
 | 2 player game | 2P joins with Start in round 1 (`tests/input/two_player.txt`), mirrored inputs | game RAM identical to the reference for 1500 frames (known transients only) | ✔ verified | |
@@ -85,7 +85,8 @@ frames) and screenshots are compared.
 | Rainbow Islands | | boots, title, attract | ◐ | not a goal of this project, not compared |
 | PAL timing 49.76 Hz | | exact | ✔ | |
 | Lag frames / slowdown | GPU+CPU time | GPU time model | ✔ matches in round 1 | CPU time is an estimate |
-| Rainbow Islands gameplay | `tests/input/rainbow_play.txt` | title, credits, world map, round 1 playable (own SIO pad driver) | ✔ functional | state machine of the title/attract sequence follows the reference within ±3 frames over 3500 frames (same 169 CD commands) |
+| Rainbow Islands gameplay | `tests/input/rainbow_game.txt` (sync on the first frame of round 1) | 119 of 185 sampled frames pixel-identical, 0.16 % pixels differ on average; title/attract sequence within 2–3 frames of the reference (same 225 CD commands) | ◐ | RAM not identical: the boot runs 2–3 frames apart (the reference's CD timing contains random jitter), so the double-buffer phase and object order differ |
+| Music in round 1 | ctest `round1_music` (`--expect-audio-from 300`) | audible | ✔ | guards against a silent sound driver: a timer event running more than a period late used to stop timer 2 (and libsnd's tick) for good |
 | Controller port (SIO0) | unit test `sio_digital_pad_protocol` | digital pad protocol 0x01/0x42 → 0x41 0x5A buttons, /ACK timing | ✔ | Rainbow Islands reads pads through SIO, Bubble Bobble through the BIOS |
 | Controllers, 2 players, hot-plug | | SDL GameController + keyboard | ✔ | analog modes not supported (game is digital) |
 | Memory card | not used by Bubble Bobble | – | – | |

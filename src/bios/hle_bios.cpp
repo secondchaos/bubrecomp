@@ -1,4 +1,5 @@
 #include "bios/hle_bios.h"
+#include "bios/bios_cache_lines.h"
 #include "bios/bios_timing.h"
 
 #include <cstdio>
@@ -77,6 +78,7 @@ void HleBios::call_vector(Cpu& c, uint32_t vector) {
     }
     // time the real kernel needs (charged first: some calls do not return)
     c.cycles += bios_timing::call_cost(table, fn, c.r[4], c.r[5], c.r[6]);
+    if (const auto* ls = bios_cache::find((table << 8) | fn)) c.icache_occupy(ls->lines, ls->count);
     if (table == 0xA0) return a0(c, fn);
     if (table == 0xB0) return b0(c, fn);
     return c0(c, fn);
@@ -415,6 +417,7 @@ void HleBios::c0(Cpu& c, uint32_t fn) {
 // ---------------------------------------------------------------- syscalls
 void HleBios::syscall(Cpu& c) {
     c.cycles += bios_timing::kSyscall;
+    if (const auto* ls = bios_cache::find(0x80)) c.icache_occupy(ls->lines, ls->count);
     switch (c.r[4]) {
         case 0: break;   // NoFunction
         case 1:          // EnterCriticalSection
@@ -644,6 +647,9 @@ void HleBios::take_interrupt(Cpu& c) {
     in_exception_ = true;
     LOG_TRACE("irq", "@%lld take interrupt stat=%03X mask=%03X", (long long)c.cycles, m_.irq.stat(), m_.irq.mask());
     c.cycles += bios_timing::interrupt_cost(m_.irq.stat() & m_.irq.mask());
+    for (uint32_t bit = 1; bit < 0x800; bit <<= 1)
+        if (m_.irq.stat() & m_.irq.mask() & bit)
+            if (const auto* ls = bios_cache::find((bit << 16) | 0x80)) c.icache_occupy(ls->lines, ls->count);
     uint32_t saved_r[32];
     std::memcpy(saved_r, c.r, sizeof saved_r);
     const uint32_t saved_hi = c.hi, saved_lo = c.lo, saved_sr = c.sr, saved_pc = c.pc;

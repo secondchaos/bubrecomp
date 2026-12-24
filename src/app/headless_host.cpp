@@ -42,7 +42,7 @@ void HeadlessHost::frame(psx::Machine& m) {
     if (t0_ < 0) {
         uint32_t w;
         std::memcpy(&w, m.ram.data() + (sync_addr & 0x1FFFFF), 4);
-        if (!sync_enabled || w == sync_value) {
+        if (!sync_enabled || (w == sync_value && script.sync_armed(sync_addr, sync_value))) {
             t0_ = (int64_t)frame_;
             if (sync_enabled) LOG_INFO("host", "sync at frame %llu", (unsigned long long)frame_);
             for (auto [a, v] : pokes) std::memcpy(m.ram.data() + (a & 0x1FFFFC), &v, 4);
@@ -107,6 +107,10 @@ void HeadlessHost::frame(psx::Machine& m) {
 }
 
 void HeadlessHost::audio(const int16_t* frames, size_t count) {
+    if (audio_from >= 0 && rel_frame_ >= audio_from) {
+        for (size_t i = 0; i < count * 2; i++) audio_sum_sq += (double)frames[i] * frames[i];
+        audio_samples += count * 2;
+    }
     if (wav_path.empty()) return;
     audio_.insert(audio_.end(), frames, frames + count * 2);
 }

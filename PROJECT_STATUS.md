@@ -68,6 +68,6 @@ identical through a full round of play.
 
 ## Next steps
 
-1. Extend `tools/refcompare.py` scenarios: attract demo, ending,
-   Rainbow Islands gameplay.
+1. Close the remaining ≈2 % CPU-time gap in heavy frames (attract demo lag
+   frame); bit-exact Rainbow Islands boot timing.
 2. Name more functions in `symbols/*.toml`.

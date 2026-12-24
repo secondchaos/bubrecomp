@@ -255,6 +255,14 @@ class Script:
             self.phases[-1]["events"].append((int(parts[0]), masks))
         self.current = [0, 0]
 
+    def sync_armed(self, addr, value):
+        """The --sync point is armed once the phase with the same condition is next."""
+        for i in range(len(self.phases) - 1, 0, -1):
+            c = self.phases[i]["cond"]
+            if c and (c[0] & 0x1FFFFC) == (addr & 0x1FFFFC) and c[1] == value:
+                return self.phases[i - 1]["start"] is not None
+        return True
+
     def update(self, frame, ram, host_rel):
         for i in range(1, len(self.phases)):
             ph = self.phases[i]
@@ -329,7 +337,8 @@ def main():
     # the BIOS will read during the following vertical blank.
     for f in range(args.frames):
         h.run()
-        if t0 is None and struct.unpack_from("<I", h.ram(), sync_addr)[0] == sync_val:
+        if t0 is None and struct.unpack_from("<I", h.ram(), sync_addr)[0] == sync_val \
+                and (script is None or script.sync_armed(sync_addr, sync_val)):
             t0 = f
             print(f"sync at frame {f}")
         rf = f - t0 if t0 is not None else -1

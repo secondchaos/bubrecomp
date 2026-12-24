@@ -35,6 +35,8 @@ void usage() {
         "  --poke-blob ADDR=FILE  headless: copy a file into RAM at the sync point\n"
         "  --dump-ram LIST    headless: save RAM at these frames; --ram-every N\n"
         "  --trace-bios       log BIOS calls\n"
+        "  --expect-audio-from N  headless: exit 1 unless there is audible output after\n"
+        "                     relative frame N (catches a silent sound driver)\n"
         "  --expect-program P headless: exit 1 unless program P is running at the end\n"
         "                     and no code needed the interpreter\n"
         "  --log-level L      trace|debug|info|warn|error\n");
@@ -142,6 +144,7 @@ int main(int argc, char** argv) {
             if (!host.script.load(next(), &err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
         } else if (a == "--trace-bios") trace_bios = true;
         else if (a == "--expect-program") expect_program = next();
+        else if (a == "--expect-audio-from") host.audio_from = std::stoll(next());
         else if (a == "--log-level") {
             const std::string l = next();
             if (l == "trace") logx::set_level(logx::Level::Trace);
@@ -168,6 +171,12 @@ int main(int argc, char** argv) {
     psx::dump_block_trace(machine->code);
     LOG_INFO("main", "ran %llu frames, %llu interpreted calls", (unsigned long long)host.frames(),
              (unsigned long long)machine->code.interpreted_calls());
+    if (host.audio_from >= 0) {
+        const double rms = host.audio_rms();
+        const bool ok = rms > 200.0;
+        std::printf("expect-audio from frame %lld: %s (rms %.0f)\n", (long long)host.audio_from, ok ? "PASS" : "FAIL", rms);
+        if (!ok) return 1;
+    }
     if (!expect_program.empty()) {
         const psx::Module* active = machine->code.active();
         const bool ok = active && expect_program == active->id && machine->code.interpreted_calls() == 0;

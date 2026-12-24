@@ -12,13 +12,13 @@ namespace psx {
 
 namespace {
 
-// Response timing (CPU cycles), values in the range measured on hardware.
-constexpr int64_t kAckDelay = 0xC4E1;          // first response of most commands
+// Response timing (CPU cycles). The acknowledge delay and the drive
+// behaviour below follow the reference (Mednafen), measured per command.
+constexpr int64_t kAckDelay = 23000;           // first response of most commands
+constexpr int kSectorPipe = 2;                 // sectors between the head and the decoder
 constexpr int64_t kAckDelayInit = 0x13CCE;
 constexpr int64_t kGetIdDelay = 0x4A00;
-constexpr int64_t kPauseDelay1x = 0x21181C;
-constexpr int64_t kPauseDelay2x = 0x10BD93;
-constexpr int64_t kInitDelay = 0x13CCE * 4;
+constexpr int64_t kInitDelay = 4100000;
 constexpr int64_t kStopDelay = 0x0D38ACA;
 constexpr int64_t kNextResponseGap = 2000;
 
@@ -40,8 +40,8 @@ int64_t Cdrom::sector_cycles() const { return (mode_ & MODE_SPEED) ? kCdSectorCy
 // Seek time model following Mednafen's measurements (cdc.c CalcSeekTime,
 // GPL-2.0-or-later): proportional to the distance (a full 72 minute seek is
 // ~1 s), +300 ms for long seeks, resume delay from Pause, short-seek
-// penalty. The small random jitter of real drives is left out to keep runs
-// deterministic.
+// penalty. The small random jitter of real drives enters as its mean value
+// (runs stay deterministic).
 int64_t Cdrom::seek_cycles(int from, int to) const {
     int64_t t = 0;
     if (!motor_on_) {
@@ -53,7 +53,7 @@ int64_t Cdrom::seek_cycles(int from, int to) const {
     if (dist >= 2250) t += kCpuClock * 300 / 1000;
     else if (drive_ == Drive::Idle && paused_) t += (mode_ & MODE_SPEED) ? 1237952 : 1237952 * 2;
     else if (dist >= 3 && dist < 12) t += sector_cycles() * 4;
-    return t;
+    return t + 12500;   // mean of the reference's random 0..25000 component
 }
 
 uint8_t Cdrom::stat() const {
@@ -151,10 +151,8 @@ void Cdrom::write(uint32_t off, uint8_t v) {
         case 3 * 4 + 1:   // interrupt flag acknowledge
             irq_flag_ &= (uint8_t)~(v & 0x1F);
             if (v & 0x40) params_.clear();
-            if (irq_flag_ == 0 && !pending_.empty()) {
-                response_ready_at_ = std::max(response_ready_at_, m_.cpu.cycles + kNextResponseGap);
-                m_.scheduler.schedule(EventId::Cdrom, response_ready_at_);
-            }
+            if (irq_flag_ == 0 && !pending_.empty())
+                m_.scheduler.schedule(EventId::Cdrom, std::max(pending_.front().at, m_.cpu.cycles + kNextResponseGap));
             break;
         case 3 * 4 + 2: pvol_lr_ = v; break;
         case 3 * 4 + 3:   // apply volume changes
@@ -181,24 +179,32 @@ void Cdrom::dma_from_device(uint32_t* words, uint32_t count) {
 }
 
 // ---------------------------------------------------------------- responses
+// Responses are delivered one at a time (the next only after the previous
+// interrupt was acknowledged), each not before its own due time; the queue
+// is ordered by due time (a command's acknowledge comes before its
+// completion, sector interrupts slot in between).
 void Cdrom::queue_response(uint8_t irq, std::vector<uint8_t> bytes, int64_t delay) {
     const int64_t at = m_.cpu.cycles + delay;
-    if (pending_.empty()) response_ready_at_ = at;
-    else response_ready_at_ = std::min(response_ready_at_, std::max(at, response_ready_at_));
-    pending_.push_back({irq, std::move(bytes)});
-    if (irq_flag_ == 0) m_.scheduler.schedule(EventId::Cdrom, std::max(response_ready_at_, at));
+    auto pos = pending_.end();
+    while (pos != pending_.begin() && std::prev(pos)->at > at) --pos;
+    pending_.insert(pos, Response{irq, std::move(bytes), at});
+    if (irq_flag_ == 0) m_.scheduler.schedule(EventId::Cdrom, pending_.front().at);
 }
 
 void Cdrom::on_command_event() { deliver_next_response(); }
 
 void Cdrom::deliver_next_response() {
     if (pending_.empty() || irq_flag_ != 0) return;
+    if (pending_.front().at > m_.cpu.cycles) {
+        m_.scheduler.schedule(EventId::Cdrom, pending_.front().at);
+        return;
+    }
     Response r = std::move(pending_.front());
     pending_.pop_front();
     response_.assign(r.bytes.begin(), r.bytes.end());
     irq_flag_ = r.irq;
     if (r.irq == 1) stat_int1_++;
-    LOG_DEBUG("cdrom", "INT%d response (%zu bytes) enable=%02X", r.irq, r.bytes.size(), irq_enable_);
+    LOG_DEBUG("cdrom", "INT%d response (%zu bytes) enable=%02X @%lld", r.irq, r.bytes.size(), irq_enable_, (long long)m_.cpu.cycles);
     if (r.irq == 3 || r.irq == 5) busy_ = false;
     raise_if_enabled();
 }
@@ -257,8 +263,12 @@ void Cdrom::execute_command(uint8_t cmd) {
             const bool was_idle = drive_ == Drive::Idle;
             stop_drive(false);
             paused_ = true;
+            standby_ = false;
             queue_response(3, {s}, kAckDelay);
-            queue_response(2, {stat()}, was_idle ? 7000 : ((mode_ & MODE_SPEED) ? kPauseDelay2x : kPauseDelay1x));
+            // stopping a read takes longer further out on the disc (Mednafen's
+            // formula; its random 0..100000 component enters as its mean)
+            const int64_t t = (1124584 + (int64_t)pos_ * 42596 / (75 * 60)) * ((mode_ & MODE_SPEED) ? 1 : 2) + 50000;
+            queue_response(2, {stat()}, was_idle ? 5000 : t);
             break;
         }
         case 0x0A: {   // Init: resets the mode and seeks back to the start of the disc
@@ -269,8 +279,11 @@ void Cdrom::execute_command(uint8_t cmd) {
             muted_ = false;
             pos_ = 0;
             paused_ = true;
-            queue_response(3, {stat()}, kAckDelayInit);
-            queue_response(2, {stat()}, kAckDelayInit + std::max<int64_t>(t, kInitDelay));
+            queue_response(3, {stat()}, kAckDelay);
+            // the seek to sector 0 (at single speed after the mode reset) is
+            // checked for completion after 4.1 M cycles at the earliest
+            // (Mednafen; its random seek floor of 0..3.25 M is below that)
+            queue_response(2, {stat()}, kAckDelayInit + std::max<int64_t>(t + kSectorPipe * kCdSectorCycles1x, kInitDelay));
             break;
         }
         case 0x0B: muted_ = true; queue_response(3, {stat()}, kAckDelay); break;
@@ -328,9 +341,12 @@ void Cdrom::execute_command(uint8_t cmd) {
             pos_ = seek_target_;
             setloc_pending_ = false;
             drive_ = Drive::Idle;
-            paused_ = true;
+            // the drive then holds (standby) around the target
+            paused_ = false;
+            standby_ = true;
             m_.scheduler.cancel(EventId::CdromRead);
-            queue_response(2, {stat()}, kAckDelay + t);
+            // the target's header is confirmed after it passed the sector pipeline
+            queue_response(2, {stat()}, kAckDelay + t + kSectorPipe * sector_cycles());
             break;
         }
         case 0x19:   // Test
@@ -359,6 +375,7 @@ void Cdrom::execute_command(uint8_t cmd) {
 // ---------------------------------------------------------------- drive
 void Cdrom::stop_drive(bool motor_off) {
     drive_ = Drive::Idle;
+    standby_ = false;
     m_.scheduler.cancel(EventId::CdromRead);
     if (motor_off) motor_on_ = false;
 }
@@ -370,10 +387,15 @@ void Cdrom::start_read(bool with_seek) {
     // a SeekL, where the target is the current position: restarting from
     // the paused state costs the resume delay (Mednafen's ReadN/ReadS).
     const int target = (with_seek && setloc_pending_) ? seek_target_ : pos_;
-    const int64_t delay = sector_cycles() + seek_cycles(pos_, target);
+    // A drive holding after SeekL hovers a few sectors away from the target
+    // and pays the short-seek penalty; the first sector reaches the decoder
+    // after the sector pipeline.
+    const int64_t seek = (standby_ && target == pos_) ? 20000 + 4 * sector_cycles() : seek_cycles(pos_, target);
+    const int64_t delay = sector_cycles() + seek + kSectorPipe * sector_cycles();
     pos_ = target;
     setloc_pending_ = false;
     paused_ = false;
+    standby_ = false;
     drive_ = Drive::Reading;
     data_fifo_.clear();
     data_pos_ = 0;

@@ -29,6 +29,16 @@ public:
     // host's --sync point (-1 before).
     void update(uint64_t frame, const uint8_t* ram, int64_t host_rel);
     void state(psx::PadState& p1, psx::PadState& p2) const;
+    // The host's --sync point is armed once the script phase with the same
+    // condition is the next one to begin (or when no phase uses it): an
+    // earlier occurrence of the same RAM value, e.g. in the attract demo,
+    // cannot match.
+    bool sync_armed(uint32_t addr, uint32_t value) const {
+        for (size_t i = phases_.size(); i-- > 1;)
+            if (phases_[i].has_cond && (phases_[i].addr & 0x1FFFFC) == (addr & 0x1FFFFC) && phases_[i].value == value)
+                return phases_[i - 1].start >= 0;
+        return true;
+    }
 
     static uint16_t button_from_name(const std::string& name);
 

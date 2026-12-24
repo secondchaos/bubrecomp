@@ -6,6 +6,7 @@
 [functions]
 0x8001A660 = { name = "main", note = "main(argc, argv): argv[1] = mode string from the menu ('o19' original, 'n10'/'n19' new): [0] 'n' = new mode, [2] = credits '0'..'9'" }
 0x8001A9FC = { name = "frontend_state_machine", note = "title / attract / menu states, state at gp+0x210 (0x8005D448), timer gp+0xFC" }
+0x8001D6AC = { name = "player_menu_input", note = "'PLAY 1 PLAYER GAME' menu (state 0x12)" }
 0x8001D600 = { name = "check_coin", note = "mapped button 0x100 (Start/Select) moves the available credits (gp+0xE8) to the credit counter (gp+0xE6)" }
 0x80032DE0 = { name = "pad_unpack", note = "copies the driver buffers (0x800891D4 / 0x800660F8, multitap aware) into 8 x 16-byte pad records at 0x80079C10" }
 0x80032C94 = { name = "pad_map_buttons", note = "maps the raw buttons of the selected pad record to game buttons (current/pressed/previous)" }
@@ -21,5 +22,7 @@
 0x8005C198 = { name = "p_i_stat", note = "pointer 0x1F801070" }
 0x8005D320 = { name = "g_credits_available", size = 2, note = "gp+0xE8, from argv[1][2]" }
 0x8005D31E = { name = "g_credits", size = 2, note = "gp+0xE6, shown as CREDIT" }
-0x8005D448 = { name = "g_frontend_state", note = "gp+0x210" }
+0x8005D448 = { name = "g_frontend_state", note = "gp+0x210; 0x02-0x0D title/attract, 0x12 player-count menu, 0x13-0x1B world map and round intro, 0x1C round running, 0x1D-0x1F round end / next round, 0x49 back to the title" }
+0x8005D44C = { name = "g_round_running", note = "gp+0x214; 1 while a round is played (also in the attract demo)" }
+0x8005D334 = { name = "g_frontend_timer", size = 2, note = "gp+0xFC, frames left in the current title/attract state" }
 0x8006B794 = { name = "g_pad1", note = "player 1 game buttons: +2 current, +4 pressed, +6 previous" }

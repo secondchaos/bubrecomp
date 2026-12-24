@@ -1,5 +1,7 @@
 #include "psx/timers.h"
 
+#include "core/log.h"
+
 #include "psx/machine.h"
 #include "psx/timing.h"
 
@@ -89,9 +91,10 @@ void Timers::on_event(int n) {
         c.mode |= M_HIT_TARGET;
         fire(n, true);
         if (c.mode & M_RESET_AT_TARGET) {
-            // counter wraps to 0 on the tick after reaching the target
+            // counter wraps to 0 on the tick after reaching the target (also
+            // when the event runs more than a period late)
             const uint64_t period_fp = ((uint64_t)c.target + 1) << 16;
-            if (c.value_fp >= period_fp) c.value_fp -= period_fp;
+            if (c.value_fp >= period_fp) c.value_fp %= period_fp;
         } else {
             c.target_done = true;
         }
@@ -99,7 +102,7 @@ void Timers::on_event(int n) {
     if ((c.value_fp >> 16) >= 0x10000) {
         c.mode |= M_HIT_FFFF;
         fire(n, false);
-        c.value_fp -= (uint64_t)0x10000 << 16;
+        c.value_fp %= (uint64_t)0x10000 << 16;
         c.target_done = false;
     }
     schedule(n);
@@ -126,6 +129,8 @@ void Timers::write(uint32_t off, uint32_t v) {
     if (n > 2) return;
     Counter& c = c_[n];
     sync(n);
+    LOG_TRACE("timers", "@%lld timer%d write %X <- %04X (value %04X mode %04X target %04X)", (long long)m_.cpu.cycles, n,
+              off & 0xF, v, (unsigned)((c.value_fp >> 16) & 0xFFFF), c.mode, c.target);
     switch (off & 0xF) {
         case 0x0:
             c.value_fp = (uint64_t)(v & 0xFFFF) << 16;

@@ -1,6 +1,6 @@
 # Rainbow Islands gameplay comparison: menu -> Rainbow Islands, Start on the title
-# (Start also inserts a credit), then the game; phase 2 starts when the frontend
-# state (0x8005D448) switches to 0x12 (game start) and runs right / fires rainbows.
+# (Start also inserts a credit), Cross on the player menu; phase 3 starts on the
+# first frame of round 1 (0x8005D44C = 1) and runs right / fires rainbows.
 # Phase 1: MENU1/boot-loader frame counter at 0x80041974 reaches 100.
 sync 80041974=64
 1983 start
@@ -17,131 +17,107 @@ sync 80041974=64
 6156 -
 # Phase 2: Rainbow Islands game start.
 sync 8005D448=00000012
-1000 right cross
-1010 right
-1060 square
-1066 -
-1120 right cross
-1130 right
-1180 square
-1186 -
-1240 right cross
-1250 right
-1300 square
-1306 -
-1360 right cross
-1370 right
-1420 square
-1426 -
-1480 right cross
-1490 right
-1540 square
-1546 -
-1600 right cross
-1610 right
-1660 square
-1666 -
-1720 right cross
-1730 right
-1780 square
-1786 -
-1840 right cross
-1850 right
-1900 square
-1906 -
-1960 right cross
-1970 right
-2020 square
-2026 -
-2080 right cross
-2090 right
-2140 square
-2146 -
-2200 right cross
-2210 right
-2260 square
-2266 -
-2320 right cross
-2330 right
-2380 square
-2386 -
-2440 right cross
-2450 right
-2500 square
-2506 -
-2560 right cross
-2570 right
-2620 square
-2626 -
-2680 right cross
-2690 right
-2740 square
-2746 -
-2800 right cross
-2810 right
-2860 square
-2866 -
-2920 right cross
-2930 right
-2980 square
-2986 -
-3040 right cross
-3050 right
-3100 square
-3106 -
-3160 right cross
-3170 right
-3220 square
-3226 -
-3280 right cross
-3290 right
-3340 square
-3346 -
-3400 right cross
-3410 right
-3460 square
-3466 -
-3520 right cross
-3530 right
-3580 square
-3586 -
-3640 right cross
-3650 right
-3700 square
-3706 -
-3760 right cross
-3770 right
-3820 square
-3826 -
-3880 right cross
-3890 right
-3940 square
-3946 -
-4000 right cross
-4010 right
-4060 square
-4066 -
-4120 right cross
-4130 right
-4180 square
-4186 -
-4240 right cross
-4250 right
-4300 square
-4306 -
-4360 right cross
-4370 right
-4420 square
-4426 -
-4480 right cross
-4490 right
-4540 square
-4546 -
-4600 right cross
-4610 right
-4660 square
-4666 -
-4720 right cross
-4730 right
-4780 square
-4786 -
+1000 cross
+1006 -
+# Phase 3: round 1 running.
+sync 8005D44C=00000001
+60 right cross
+70 right
+120 square
+126 -
+180 right cross
+190 right
+240 square
+246 -
+300 right cross
+310 right
+360 square
+366 -
+420 right cross
+430 right
+480 square
+486 -
+540 right cross
+550 right
+600 square
+606 -
+660 right cross
+670 right
+720 square
+726 -
+780 right cross
+790 right
+840 square
+846 -
+900 right cross
+910 right
+960 square
+966 -
+1020 right cross
+1030 right
+1080 square
+1086 -
+1140 right cross
+1150 right
+1200 square
+1206 -
+1260 right cross
+1270 right
+1320 square
+1326 -
+1380 right cross
+1390 right
+1440 square
+1446 -
+1500 right cross
+1510 right
+1560 square
+1566 -
+1620 right cross
+1630 right
+1680 square
+1686 -
+1740 right cross
+1750 right
+1800 square
+1806 -
+1860 right cross
+1870 right
+1920 square
+1926 -
+1980 right cross
+1990 right
+2040 square
+2046 -
+2100 right cross
+2110 right
+2160 square
+2166 -
+2220 right cross
+2230 right
+2280 square
+2286 -
+2340 right cross
+2350 right
+2400 square
+2406 -
+2460 right cross
+2470 right
+2520 square
+2526 -
+2580 right cross
+2590 right
+2640 square
+2646 -
+2700 right cross
+2710 right
+2760 square
+2766 -
+2820 right cross
+2830 right
+2880 square
+2886 -
+2940 right cross
+2950 right
+3000 square
+3006 -

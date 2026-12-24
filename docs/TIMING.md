@@ -55,6 +55,13 @@ by the HLE (`src/bios/bios_timing.h`); memcpy/memset/bzero are charged per
 byte from the cost of their ROM loops (uncached ROM code: 5 cycles per
 instruction: memcpy 37, memset/bzero 20 cycles per byte).
 
+**BIOS cache footprint.** The real kernel runs cached from kernel RAM and
+evicts game code from the I-cache on every entry (a VBlank interrupt touches
+≈108 of the 256 lines, a timer/DMA/CD interrupt ≈120, most BIOS calls 3–20).
+The measured line sets (`src/bios/bios_cache_lines.h`, addresses only) are
+marked as occupied when the HLE kernel runs, so the game pays the same
+refills as on hardware.
+
 **DMA halts.** Like the reference, the CPU is halted while a manual-mode
 transfer (OTC, CD-ROM) or a GPU block transfer (LoadImage) owns the bus;
 linked-list GPU DMA, SPU and MDEC transfers run beside the CPU.
@@ -90,19 +97,31 @@ recompilation follows the reference frame for frame through a round of play
 
 * **MDEC**: ≈448 CPU cycles per 8×8 block (2688 per colour macroblock);
   output DMA proceeds as data becomes available.
-* **CD-ROM**: 75 / 150 sectors per second, acknowledge ≈0xC4E1 cycles,
-  seek time proportional to the distance (+300 ms for long seeks, resume
-  penalty after Pause, short-seek penalty) following Mednafen's measurements,
-  without random jitter (deterministic runs). Like Mednafen, ReadN/ReadS
-  always re-seek when the drive is not already reading – also right after a
-  SeekL – and so pay the resume-from-pause delay (≈1.8 frames per file in
-  Rainbow Islands' loader; its title now appears within 2 frames of the
-  reference instead of 48 frames early).
+* **CD-ROM**: 75 / 150 sectors per second; command acknowledge after
+  ≈23 000 cycles; seek time proportional to the distance (+300 ms for long
+  seeks, resume penalty after Pause, 4-sector penalty for 3–11 sector
+  seeks) following Mednafen's measurements, with its random jitter entering
+  as the mean value (deterministic runs). Like the reference, sectors pass a
+  2-sector pipeline before they are decoded (SeekL completes, and the first
+  sector of a read arrives, two sector times after the head got there), a
+  drive holding after SeekL hovers near the target (the next ReadN pays the
+  short-seek penalty, not the pause penalty), ReadN/ReadS re-seek unless the
+  drive is already reading, Pause completes after
+  1 124 584 + sector·42596/4500 (+50 000) cycles, Init after ≥ 4.1 M cycles.
+  Each queued response is delivered at its own due time (an acknowledge is
+  never held back by a later completion). With these rules Rainbow
+  Islands' 225 CD commands from boot to the attract demo follow the
+  reference within 2–3 frames (they were 48 frames early).
+* **Timers**: evaluated lazily from the CPU clock; when an event is serviced
+  late (the CPU was halted by a long DMA) the counter wraps modulo its period
+  and keeps interrupting.
 * **SPU**: one sample every 768 CPU cycles; the SPU catches up before every
   SPU register access, so key-on/off happen at the correct sample.
 * **DMA**: transfers move their data immediately; the channel stays busy for
-  the bus time (words, or device throughput) and then raises its interrupt
-  (the CPU waits for manual-mode and GPU block transfers, see above).
+  the bus time and then raises its interrupt (the CPU waits for manual-mode
+  and GPU block transfers, see above). Bus time per word like the
+  reference: 1 cycle (GPU, OTC), 9 (CD-ROM), 48 (SPU – a 465 KB sound bank
+  upload takes ≈8 frames).
 
 ## Known differences
 
