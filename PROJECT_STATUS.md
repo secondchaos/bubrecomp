@@ -45,12 +45,12 @@ identical through a full round of play.
   the level difference); reverb is implemented but unused by both games
   (Rainbow Islands sets voice reverb bits, never the master enable/volume)
 * High score name entry — verify
-* Function database: name the remaining state functions, score/extend
-  logic, cheat sequences
+* Function database: name the remaining state functions and score/extend
+  logic (title codes, debug menu, decompressor, RI pad driver are named)
 * Memory card emulation (not needed for Bubble Bobble; Rainbow Islands
   does not save either as far as known)
-* Release packaging (AppImage-style bundle that runs prepare.py on first
-  start)
+* Packaging: `cmake --install` with desktop entry exists; binaries can
+  never be distributed (they contain translated game code)
 
 ## Technical obstacles and decisions
 
